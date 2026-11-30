@@ -1,5 +1,6 @@
 // EDZÉSKÖVETŐ – Apps Script v2.18 (2026-11-26)
 // Fejléc csak // megjegyzés: bemásolásnál nem törheti el a kódot.
+// v2.21: „nagyon nehéz” – 1. alkalommal tartás, 2. egymás után súlycsökkentés; sorozatot nem vesz el.
 // v2.20: hétváltási hiba javítva (Infó érvényesítés), hiba esetén automatikus visszaállítás; menü: Utolsó hétváltás visszavonása.
 // v2.19: Nehézség sor cellái 2 soronként egyesítve, középre igazítva, volumen „kg” jelöléssel.
 // v2.18: minden sor rövid (max. 175 karakter): bemásoláskor a nagyon hosszú sorok eltörtek.
@@ -39,7 +40,7 @@ var LAP = {
 var NAPI_PREFIX = 'Napi bevitel ';
 var EREDETI_FAJL_ID = '1VoH4VfDXrsTW0Dt-RX-akk4sVNobUd5DGYTPyceXVP4'; // „2025 SS 1H”
 var SABLON_MACRO = '_Sablon Macro', SABLON_TERV = '_Sablon Terv';
-var VERZIO = '2.20';
+var VERZIO = '2.21';
 var NAP_SOROK = [10, 48, 86, 124];   // Terv sablon: napblokkok kezdősora
 var GYAK_SABLON = 8, SOR_MAX = 4, NAP_BLOKK = 38; // sablon: napi 8 gyakorlathely × 4 sor; napblokk magassága
 var INFO_LISTA = ['jó gyakorlat', 'kedvenc', 'nehéz a teremben', 'fájdalom', 'rossz gép', 'helyettesítve', 'semleges'];
@@ -991,9 +992,10 @@ function naploEdzesek_(ss) {
  *  nagyon könnyű: emelésnél +1 extra súlylépcső; ismétlésnövelésnél +2 ism. (+1 helyett)
  *  könnyű / közepes / üres: nincs módosítás
  *  nehéz: emelés elhalasztva (súly marad, ism. a tartomány tetején); +1 ism. helyett az előző ismétlés
- *  nagyon nehéz: mint „nehéz” + sorozat −1; „ismételd” helyett azonnali −10%
+ *  nagyon nehéz (1. alkalom): tartás – mint „nehéz”, az „ismételd” is marad
+ *  nagyon nehéz (2. egymás után, ugyanannál a gyakorlatnál): súly −10%, ism. a tartomány alja +2; sorozatot nem vesz el
  */
-function nehezsegKorrekcio_(p, neh, terv, ut) {
+function nehezsegKorrekcio_(p, neh, terv, ut, elNeh) {
   if (!neh || !ut.length) return p;
   var elozoSuly = ut[0].suly;
   var elozoIsm = ut.map(function (s) { return s.ism; });
@@ -1004,19 +1006,24 @@ function nehezsegKorrekcio_(p, neh, terv, ut) {
     else if (p.dontes === 'Tartás +1 ism.') { p.celIsm = p.celIsm.map(function (c) { return Math.min(c +
         1, terv.max); }); p.ok = '+2 ism. (nagyon könnyű edzés)'; }
   } else if (neh === 'nehéz' || neh === 'nagyon nehéz') {
-    var nagyon = neh === 'nagyon nehéz';
+    var nagyon = neh === 'nagyon nehéz', masodik = nagyon && elNeh === 'nagyon nehéz';
+    if (masodik) {
+      p.suly = kerek(elozoSuly * (1 - terv.csokkArany));
+      p.celIsm = p.celIsm.map(function () { return Math.min(terv.min + 2, terv.max); });
+      p.ok = 'Csökkentés (2. nagyon nehéz edzés egymás után)';
+      return p;
+    }
     if (p.dontes === 'Emelés') {
       p.suly = elozoSuly; p.celIsm = p.celIsm.map(function () { return terv.max; });
       p.ok = 'Emelés elhalasztva (' + neh + ' edzés)';
     } else if (p.dontes === 'Tartás +1 ism.') {
       p.celIsm = p.celIsm.map(function (c, i) { return i < elozoIsm.length ? elozoIsm[i] : terv.min; });
       p.ok = 'Ismétlés tartása (' + neh + ' edzés)';
-    } else if (nagyon && p.dontes === 'Tartás (ismételd)') {
-      p.suly = kerek(elozoSuly * (1 - terv.csokkArany));
-      p.celIsm = p.celIsm.map(function () { return Math.min(terv.min + 2, terv.max); });
-      p.ok = 'Csökkentés (nagyon nehéz edzés)';
+    } else if (nagyon && p.dontes === 'Csökkentés') {
+      p.suly = elozoSuly;
+      p.celIsm = p.celIsm.map(function (c, i) { return i < elozoIsm.length ? elozoIsm[i] : terv.min; });
+      p.ok = 'Tartás (nagyon nehéz edzés)';
     }
-    if (nagyon && p.sorozat > 1) { p.sorozat -= 1; p.ok += ', sorozat −1'; }
   }
   return p;
 }
@@ -1067,7 +1074,8 @@ function hetFeltoltes_(ss, het, elozoB) {
                     rpeDupla + ')' : dn.dontes),
                 tart: tv.min + '–' + tv.max + ' · RPE ' + String(tv.rpeCel).replace('.', ',') };
       var neh = ut.length ? (ut.filter(function (s) { return s.neh; })[0] || {}).neh : '';
-      p = nehezsegKorrekcio_(p, neh, tv, ut);
+      var elNeh = el.length ? (el.filter(function (s) { return s.neh; })[0] || {}).neh : '';
+      p = nehezsegKorrekcio_(p, neh, tv, ut, elNeh);
       if (deload && p.suly !== '') {
         p.sorozat = Math.max(1, p.sorozat - 1);
         p.suly = Math.round(p.suly * (1 - deloadArany) / tv.lepes) * tv.lepes;
