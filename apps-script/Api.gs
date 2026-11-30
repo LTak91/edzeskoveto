@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.0 (2026-11-30)
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.0.1 (2026-11-30)
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '1.0';
+var API_VERZIO = '1.0.1';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -37,8 +37,7 @@ function apiBeallitas() {
   if (!k) { k = Utilities.getUuid().replace(/-/g, '').slice(0, 24); pr.setProperty('API_KULCS', k); }
   var ss = SpreadsheetApp.getActive();
   pr.setProperty('SS_ID', ss.getId());
-  Logger.log('API kulcs: ' + k);
-  try { SpreadsheetApp.getUi().alert('API kulcs (másold ki):\n\n' + k); } catch (x) {}
+  Logger.log('API kulcs: ' + k);   // a Végrehajtási naplóban látszik (felugró ablak nincs: az blokkolná a futást)
   return k;
 }
 
