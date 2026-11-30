@@ -2,22 +2,27 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0E1114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Edzés">
 <title>Edzéskövető</title>
-<style>
-html,body{margin:0;height:100%;background:#0E1114;color:#F2F4F5;font-family:-apple-system,system-ui,sans-serif}
-main{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:32px;box-sizing:border-box}
-h1{margin:0;font-size:30px}
-p{margin:0;color:#9AA3AB;font-size:16px;line-height:1.5}
-.pill{align-self:flex-start;background:#1E2618;color:#C6F35C;padding:8px 14px;border-radius:999px;font-weight:600}
-</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css?v=1">
 </head>
 <body>
-<main>
-<div class="pill">Kapcsolatpróba OK</div>
-<h1>Edzéskövető</h1>
-<p>Az app fejlesztése 2026. december 7-én indul. Ez az oldal csak azt ellenőrzi, hogy a tárhely működik.</p>
-</main>
+<div id="app" aria-live="polite"></div>
+<div id="piheno" class="piheno" hidden></div>
+<nav class="nav" aria-label="Fő menü">
+  <a href="#/ma" data-nav="ma"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Edzés</a>
+  <a href="#/bevitel" data-nav="bevitel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>Bevitel</a>
+  <a href="#/haladas" data-nav="haladas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Haladás</a>
+  <a href="#/beallitas" data-nav="beallitas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Beállítás</a>
+</nav>
+<script src="app.js?v=1"></script>
 </body>
 </html>
