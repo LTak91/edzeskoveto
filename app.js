@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.2.5';
+var APP_VERZIO = '0.3.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -18,6 +18,7 @@ var S = {
   sor: tolt('sor', []),
   hibak: tolt('hibak', []),
   pih: tolt('pih', null),
+  napi: tolt('napi', {}), ossz: tolt('ossz', null), bevNap: null,
   nap: null, akt: null, szinkronban: false, frissitve: tolt('frissitve', null), wake: null
 };
 
@@ -302,7 +303,6 @@ function nezetBeallitas() {
     (S.hibak.length ? '<br><br><span class="hiba">Elutasított mentések (' + S.hibak.length + '):</span><br>' + S.hibak.slice(0, 5).map(function (x) {
       return esc(new Date(x.ido).toLocaleString('hu-HU') + ' · ' + x.op.a + ' · ' + x.hiba); }).join('<br>') : '') + '</div>' +
     '<div class="also" style="padding-left:0;padding-right:0"><button class="gomb halk" onclick="szinkron();frissit(true)">Szinkron és frissítés most</button>' +
-    '<button class="gomb masod" onclick="kovetkezoHet()">Következő hét indítása</button>' +
     (S.hibak.length ? '<button class="gomb halk" onclick="S.hibak=[];ment(\'hibak\',[]);render()">Hibalista törlése</button>' : '') +
     '</div></div>';
   return h;
@@ -319,14 +319,130 @@ function beallitasMent() {
 function kovetkezoHet() {
   if (S.sor.length) { alert('Előbb várd meg, amíg minden mentés elküldődik (' + S.sor.length + ' vár).'); return; }
   if (!confirm('Lezárod a hetet, és elindítod a következőt? (kb. fél perc)')) return;
-  var el = $('#b-ered'); if (el) el.textContent = 'Hétváltás folyamatban…';
+  var el = $('#h-ered'); if (el) { el.hidden = false; el.textContent = 'Hétváltás folyamatban… (kb. fél perc)'; }
   apiPost({ a: 'kovetkezoHet', uuid: uuid() }).then(function (r) {
-    if (r.ok) { S.het = r.het; S.nap = null; ment('het', S.het); location.hash = '#/ma'; render(); }
+    if (r.ok) { S.het = r.het; S.nap = null; S.ossz = null; ment('het', S.het); ment('ossz', null); location.hash = '#/ma'; render(); }
     else if (el) el.innerHTML = '<span class="hiba">Hiba: ' + esc(r.hiba) + '</span>';
   }).catch(function (e) { if (el) el.innerHTML = '<span class="hiba">Hiba: ' + esc(e.message) + '</span>'; });
 }
-function nezetKesobb(cim) {
-  return fejlec(cim, '') + '<div class="ures">Ez a képernyő a következő lépésben (M3) készül el.</div>';
+// ------------------------------------------------------------------ M3: napi bevitel
+function napEltol(d, n) { var x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n);
+  return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
+function hetfoYmd(d) { var x = new Date(d + 'T12:00:00'), w = (x.getDay() + 6) % 7; return napEltol(d, -w); }
+function atlag(l) { return l.length ? l.reduce(function (s, x) { return s + x; }, 0) / l.length : null; }
+
+var betoltve = {};
+function napBetolt(d) {
+  if (!S.cfg.key || napBetolt.fut === d || Date.now() - (betoltve['n' + d] || 0) < 60000) return;
+  napBetolt.fut = d; betoltve['n' + d] = Date.now();
+  apiGet('nap', { datum: d }).then(function (r) {
+    napBetolt.fut = null;
+    if (r.ok) { var helyi = S.napi[d] && S.napi[d]._helyi && S.sor.length; if (!helyi) { S.napi[d] = r.nap; ment('napi', S.napi); }
+      if (/^#\/bevitel/.test(location.hash)) render(); }
+    else hibaUzenet(r.hiba);
+  }).catch(function () { napBetolt.fut = null; });
+}
+
+function nezetBevitel() {
+  var d = S.bevNap || ma(), n = S.napi[d];
+  napBetolt(d);
+  var h = '<header class="fej"><div class="fej-sor">' +
+    '<button class="vissza" aria-label="Előző nap" onclick="S.bevNap=napEltol(\'' + d + '\',-1);render()">' + ikon('M15 18l-6-6 6-6') + '</button>' +
+    '<div style="flex:1;text-align:center"><div class="halv">' + (d === ma() ? 'Ma' : '&nbsp;') + '</div><h1 style="font-size:20px">' + esc(datumSzoveg(d)) + '</h1></div>' +
+    '<button class="vissza" aria-label="Következő nap" onclick="S.bevNap=napEltol(\'' + d + '\',1);render()">' + ikon('M9 18l6-6-6-6') + '</button>' +
+    '</div><div class="fej-sor" style="justify-content:flex-end"><button id="szinkron" class="szinkron" onclick="szinkron();frissit(true)"></button></div>' +
+    '<div id="hibasav" class="halv hiba" hidden></div></header>';
+  if (!n) return h + '<div class="ures">Betöltés…</div>';
+  var t = n.tenyezok || { ch: 4.1, feh: 4.1, zsir: 9.1 }, c = n.cel || {};
+  var kcal = (n.ch || n.feh || n.zsir) ? Math.round((n.ch || 0) * t.ch + (n.feh || 0) * t.feh + (n.zsir || 0) * t.zsir) : null;
+  var celKcal = c.kcal || Math.round((c.ch || 0) * t.ch + (c.feh || 0) * t.feh + (c.zsir || 0) * t.zsir);
+  // testsúly-eltérések: heti átlag (előző hét) és a hét eleje óta
+  var hf = hetfoYmd(d), ehf = napEltol(hf, -7), sl = (n.sulyok || []).filter(function (x) { return x[0] !== d; });
+  if (n.suly !== null && n.suly !== undefined) sl.push([d, n.suly]);
+  var elozo = atlag(sl.filter(function (x) { return x[0] >= ehf && x[0] < hf; }).map(function (x) { return x[1]; }));
+  var ehet = sl.filter(function (x) { return x[0] >= hf && x[0] <= d; }).sort();
+  var dSuly = function (v, mihez) { if (v === null || mihez === null || mihez === undefined) return '';
+    var k = Math.round((v - mihez) * 10) / 10, cl = k < 0 ? 'up' : k > 0 ? 'dn' : 'ta';
+    return '<span class="chip ' + cl + '">' + (k < 0 ? '▼ ' : k > 0 ? '▲ ' : '= ') + szam(Math.abs(k)) + ' ' + mihez + '</span>'; };
+  var szaz = function (v, cel) { return cel ? Math.min(100, Math.round((v || 0) / cel * 100)) : 0; };
+  var mezo = function (id, fel, v, mod, egys, cel, szin) {
+    return '<div class="makro"><div class="makro-fej"><label for="' + id + '">' + fel + '</label><span class="num">' + (cel ? '/ ' + szam(cel) + ' ' + egys : egys) + '</span></div>' +
+      '<input id="' + id + '" class="num" inputmode="' + mod + '" value="' + esc(szam(v)) + '" placeholder="–">' +
+      (cel ? '<div class="savh"><div style="width:' + szaz(v, cel) + '%;background:' + szin + '"></div></div>' : '') + '</div>';
+  };
+  h += '<div class="lista">';
+  h += '<div class="doboz2"><div style="flex:1"><label for="n-suly" class="halv">Testsúly (reggel)</label>' +
+    '<div style="display:flex;align-items:baseline;gap:6px"><input id="n-suly" class="nagyszam num" inputmode="decimal" value="' + esc(szam(n.suly)) + '" placeholder="–"><span class="halv">kg</span></div></div>' +
+    '<div class="chipek" style="flex-direction:column;align-items:flex-end">' +
+    (n.suly !== null && n.suly !== undefined ? dSuly(n.suly, elozo === null ? null : Math.round(elozo * 10) / 10).replace(/ ([\d,.]+)<\/span>$/, ' a múlt heti átlaghoz</span>') +
+      (ehet.length > 1 ? dSuly(n.suly, ehet[0][1]).replace(/ ([\d,.]+)<\/span>$/, ' a hét eleje óta</span>') : '') : '') + '</div></div>';
+  h += '<div class="doboz2"><div class="gyuru" style="background:conic-gradient(var(--ac) 0 ' + szaz(kcal, celKcal) + '%, var(--s2) 0 100%)"><div><b class="num">' + (kcal === null ? '–' : kcal) + '</b><span>/ ' + (celKcal || '–') + ' kcal</span></div></div>' +
+    '<div style="flex:1;display:flex;flex-direction:column;gap:8px">' +
+    mezo('n-ch', 'Szénhidrát', n.ch, 'numeric', 'g', c.ch, '#F0B37F') + mezo('n-feh', 'Fehérje', n.feh, 'numeric', 'g', c.feh, '#7FB8F0') +
+    mezo('n-zsir', 'Zsír', n.zsir, 'numeric', 'g', c.zsir, '#D7A6F0') + '</div></div>';
+  h += '<div class="doboz2" style="flex-direction:column;align-items:stretch">' + mezo('n-lepes', 'Lépésszám', n.lepes, 'numeric', 'lépés', c.lepes, 'var(--ac)') + '</div>';
+  h += '<div class="doboz2" style="flex-direction:column;align-items:stretch;gap:10px">' +
+    '<div class="mezo" style="margin:0"><label for="n-fajta">Edzés fajta</label><select id="n-fajta"><option value=""></option>' +
+    (n.fajtak || []).map(function (f) { return '<option' + (f === n.fajta ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="mezo" style="margin:0"><label for="n-cardio">Cardio</label><input id="n-cardio" value="' + esc(n.cardio) + '" placeholder="pl. 30 perc séta"></div>' +
+    '<div class="mezo" style="margin:0"><label for="n-info">Megjegyzés</label><input id="n-info" value="' + esc(n.info) + '" placeholder="pl. rosszul aludtam"></div></div>';
+  h += '</div><div class="also"><button class="gomb" onclick="napiMent(\'' + d + '\')">Mentés</button>' +
+    (n._helyi ? '<div class="halv" style="text-align:center">Helyben mentve' + (S.sor.length ? ', küldésre vár' : ', elküldve') + '</div>' : '') + '</div>';
+  return h;
+}
+
+function napiMent(d) {
+  var n = S.napi[d] || {}, v = function (id) { var x = $(id); return x ? x.value.trim() : ''; };
+  var sz = function (id) { var t = v(id).replace(/\s/g, '').replace(',', '.'); return t === '' ? null : Number(t); };
+  var uj = { suly: sz('#n-suly'), ch: sz('#n-ch'), feh: sz('#n-feh'), zsir: sz('#n-zsir'), lepes: sz('#n-lepes'),
+    fajta: v('#n-fajta'), cardio: v('#n-cardio'), info: v('#n-info') };
+  Object.assign(n, uj, { _helyi: true }); S.napi[d] = n; ment('napi', S.napi);
+  sorba(Object.assign({ a: 'napi', datum: d }, uj));
+  render();
+}
+
+// ------------------------------------------------------------------ M3: haladás (heti összegzés)
+function osszBetolt() {
+  if (!S.cfg.key || osszBetolt.fut || Date.now() - (betoltve.ossz || 0) < 60000) return;
+  osszBetolt.fut = true; betoltve.ossz = Date.now();
+  apiGet('osszegzes').then(function (r) {
+    osszBetolt.fut = false;
+    if (r.ok) { S.ossz = r.osszegzes; ment('ossz', S.ossz); if (/^#\/haladas/.test(location.hash)) render(); }
+    else hibaUzenet(r.hiba);
+  }).catch(function () { osszBetolt.fut = false; });
+}
+
+function nezetHaladas() {
+  osszBetolt();
+  var o = S.ossz, h = fejlec('Heti összegzés', S.het ? String(S.het.fejlec || '').split('·')[0].trim() + ' · ' + (S.het.het || '').slice(5).replace('-', '.') + '. hét' : '');
+  if (!o) return h + '<div class="ures">Betöltés…</div>';
+  var tr = o.trend || [], most = tr[tr.length - 1] || {}, elozo = tr[tr.length - 2] || {};
+  var kul = function (a, b, egys, jobbLe) { if (a === null || b === null || a === undefined || b === undefined) return '<span class="halv">nincs összevetés</span>';
+    var k = Math.round((a - b) * 10) / 10, jo = jobbLe ? k < 0 : k > 0, cl = k === 0 ? 'ta' : jo ? 'up' : 'dn';
+    return '<span class="chip ' + cl + '">' + (k < 0 ? '▼ ' : k > 0 ? '▲ ' : '= ') + szam(Math.abs(k)) + egys + ' az előző héthez</span>'; };
+  var vm = o.volumen || {}, vsz = vm.elozo ? Math.round((vm.most / vm.elozo - 1) * 100) : null;
+  h += '<div class="csempek">' +
+    '<div class="csempe"><span class="halv">Testsúly átlag</span><b class="num">' + (most.suly === null || most.suly === undefined ? '–' : szam(most.suly) + ' kg') + '</b>' + kul(most.suly, elozo.suly, ' kg', true) + '</div>' +
+    '<div class="csempe"><span class="halv">Kalória átlag</span><b class="num">' + (most.kcal ? Math.round(most.kcal) : '–') + '</b><span class="halv">cél ' + (o.celKcal || '–') + ' kcal</span></div>' +
+    '<div class="csempe"><span class="halv">Edzések</span><b class="num">' + o.edzesKesz + ' / ' + o.edzesOssz + '</b><span class="halv">ezen a héten</span></div>' +
+    '<div class="csempe"><span class="halv">Volumen (kg × ism.)</span><b class="num">' + (vm.most ? vm.most.toLocaleString('hu-HU') : '–') + '</b>' +
+      (vsz === null ? '<span class="halv">előző hét: –</span>' : '<span class="chip ' + (vsz >= 0 ? 'up' : 'dn') + '">' + (vsz >= 0 ? '▲ ' : '▼ ') + Math.abs(vsz) + '% az előző héthez</span>') + '</div></div>';
+  var sl = tr.filter(function (x) { return x.suly !== null && x.suly !== undefined; }).map(function (x) { return x.suly; });
+  var mn = Math.min.apply(null, sl), mx = Math.max.apply(null, sl);
+  h += '<div class="blokk"><div class="doboz"><div style="display:flex;justify-content:space-between;margin-bottom:10px"><b>Testsúly – 5 hét</b><span class="halv">heti átlag</span></div>' +
+    '<div class="oszlopok">' + tr.map(function (x, i) {
+      var v = x.suly, mag = v === null || v === undefined ? 0 : (mx === mn ? 60 : 20 + (v - mn) / (mx - mn) * 60);
+      return '<div><span class="' + (i === tr.length - 1 ? 'ac' : 'halv') + '">' + (v === null || v === undefined ? '–' : szam(v)) + '</span><i style="height:' + mag + 'px" class="' + (i === tr.length - 1 ? 'ak' : '') + '"></i><span class="halv">' + x.het.slice(5).replace('-', '.') + '.</span></div>';
+    }).join('') + '</div></div></div>';
+  h += '<div class="blokk"><div class="cimke">Napok összesítője (kg × ism.: tény / cél)</div><div class="doboz" style="display:flex;flex-direction:column;gap:6px">' +
+    (o.napiOsszesitok || []).map(function (x) { var q = x.o || {};
+      return '<div style="display:flex;gap:8px;align-items:center"><span style="flex:1">' + esc(x.cim) + '</span><span class="num">' + (q.tenyKg || '–') + ' / ' + (q.celKg || '–') + '</span>' +
+        '<span class="ny ' + (q.jel === '▲' ? 'up' : q.jel === '▼' ? 'dn' : '') + '" style="width:16px;font-weight:700">' + esc(q.jel || '') + '</span></div>'; }).join('') + '</div></div>';
+  h += '<div class="blokk"><div class="cimke">E heti változások (a kód döntései a hét elején)</div><div class="doboz" style="display:flex;flex-direction:column;gap:6px">' +
+    (o.valtozasok || []).map(function (v) { return '<div style="display:flex;gap:8px;align-items:center"><span style="flex:1">' + esc(v.nev) + '</span><span class="chip ' + cimkeOsztaly(v.cimke) + '">' + esc(cimkeRovid(v.cimke)) + '</span></div>'; }).join('') + '</div></div>';
+  h += '<div class="also"><div id="h-ered" class="doboz" hidden></div><button class="gomb" onclick="kovetkezoHet()">Következő hét indítása</button>' +
+    '<div class="halv" style="text-align:center">Lezárja a hetet: az eredmények a Naplóba kerülnek, és a kód kiszámolja a jövő heti célokat.</div></div>';
+  return h;
 }
 
 // ------------------------------------------------------------------ útvonal, kirajzolás
@@ -335,8 +451,8 @@ function render() {
   if (!S.cfg.key && r[0] !== 'beallitas') { location.hash = '#/beallitas'; return; }
   if (r[0] === 'gy') h = nezetGyakorlat(Number(r[1]), Number(r[2]));
   else if (r[0] === 'beallitas') h = nezetBeallitas();
-  else if (r[0] === 'bevitel') h = nezetKesobb('Napi bevitel');
-  else if (r[0] === 'haladas') h = nezetKesobb('Haladás');
+  else if (r[0] === 'bevitel') h = nezetBevitel();
+  else if (r[0] === 'haladas') h = nezetHaladas();
   else h = nezetNap();
   var gorg = window.scrollY, ugyanaz = render.utolso === location.hash;
   $('#app').innerHTML = h; render.utolso = location.hash;

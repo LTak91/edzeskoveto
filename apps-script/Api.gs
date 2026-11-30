@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.1 (2026-11-30) – sorozatonként az előző edzés eredménye (mult)
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.2 (2026-11-30) – napi bevitel kalóriatényezők, heti volumen az összegzésben
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '1.1';
+var API_VERZIO = '1.2';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -247,6 +247,8 @@ function napiSor_(ss, datum) {
 function napJson_(ss, datum) {
   datum = datum || ymd_(new Date());
   var h = napiSor_(ss, datum), r = h.sh.getRange(h.sor, 1, 1, 15).getValues()[0];
+  // a hét saját Cél sora (a napi lapon hetente módosítható): blokk = 10 sor, 7. sortól; cél = blokk 9. sora
+  var r0 = 7 + Math.floor((h.sor - 7) / 10) * 10, celSor = h.sh.getRange(r0 + 9, 4, 1, 3).getValues()[0];
   // utolsó 21 nap testsúlya a heti átlagokhoz (a Napi összefűzött lapról)
   var napi = ss.getSheetByName(LAP.NAPI), n = napi.getLastRow(), sulyok = [];
   if (n >= 2) {
@@ -258,8 +260,11 @@ function napJson_(ss, datum) {
   return { datum: datum, ch: szamV_(r[3]), feh: szamV_(r[4]), zsir: szamV_(r[5]), macro: String(r[6] || ''),
     kcal: szamV_(r[7]), suly: szamV_(r[8]), lepes: szamV_(r[10]), edzes: String(r[11] || ''),
     fajta: String(r[12] || ''), cardio: String(r[13] || ''), info: String(r[14] || ''),
-    cel: { ch: beallitas_('CEL_CH'), feh: beallitas_('CEL_FEH'), zsir: beallitas_('CEL_ZSIR'),
-      lepes: beallitas_('CEL_LEPES') }, sulyok: sulyok, fajtak: fajtaLista_(ss) };
+    cel: { ch: szamV_(celSor[0]) || beallitas_('CEL_CH'), feh: szamV_(celSor[1]) || beallitas_('CEL_FEH'),
+      zsir: szamV_(celSor[2]) || beallitas_('CEL_ZSIR'),
+      lepes: beallitas_('CEL_LEPES'), kcal: beallitas_('CEL_KCAL') },
+    tenyezok: { ch: beallitas_('F_CH') || 4.1, feh: beallitas_('F_FEH') || 4.1, zsir: beallitas_('F_ZSIR') || 9.1 },
+    sulyok: sulyok, fajtak: fajtaLista_(ss) };
 }
 
 function irNapi_(ss, d) {
@@ -301,7 +306,17 @@ function osszegzesJson_(ss) {
   het.napok.forEach(function (x) { x.gyakorlatok.forEach(function (g) {
     if (g.cimke && !valtozas.some(function (v) { return v.nev === g.nev; })) valtozas.push({ nev: g.nev, cimke: g.cimke });
   }); });
+  // heti volumen (kg × ism.): a mostani hét a lapról, az előző hét a Naplóból
+  var most = 0, elozo = 0, eh = new Date(h0); eh.setDate(eh.getDate() - 7);
+  het.napok.forEach(function (x) { x.gyakorlatok.forEach(function (g) { g.sorozatok.forEach(function (s) {
+    if (s.eredmeny.ism !== null) most += (s.eredmeny.suly === null ? (s.cel.suly || 0) : s.eredmeny.suly) * s.eredmeny.ism;
+  }); }); });
+  var nl = ss.getSheetByName(LAP.NAPLO), un = utolsoAdatsor_(nl);
+  if (un >= 2) nl.getRange(2, 1, un - 1, 6).getValues().forEach(function (r) {
+    if (r[0] instanceof Date && ymd_(hetfo_(r[0])) === ymd_(hetfo_(eh))) elozo += (szamV_(r[4]) || 0) * (szamV_(r[5]) || 0);
+  });
   return { het: het.het, fejlec: het.fejlec, edzesKesz: kesz, edzesOssz: het.napok.length, trend: trend,
+    volumen: { most: Math.round(most), elozo: Math.round(elozo) }, celKcal: beallitas_('CEL_KCAL'),
     valtozasok: valtozas, napiOsszesitok: het.napok.map(function (x) { return { cim: x.cim, o: x.osszesito }; }) };
 }
 

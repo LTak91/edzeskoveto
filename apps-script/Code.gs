@@ -1,5 +1,6 @@
 // EDZÉSKÖVETŐ – Apps Script v2.18 (2026-11-26)
 // Fejléc csak // megjegyzés: bemásolásnál nem törheti el a kódot.
+// v2.22: emelés pontosan a lépcsővel (nincs rácsra kerekítés: 82,5 + 5 = 87,5); csökkentés/deload 2,5 kg-ra kerekítve.
 // v2.21: „nagyon nehéz” – 1. alkalommal tartás, 2. egymás után súlycsökkentés; sorozatot nem vesz el.
 // v2.20: hétváltási hiba javítva (Infó érvényesítés), hiba esetén automatikus visszaállítás; menü: Utolsó hétváltás visszavonása.
 // v2.19: Nehézség sor cellái 2 soronként egyesítve, középre igazítva, volumen „kg” jelöléssel.
@@ -40,7 +41,7 @@ var LAP = {
 var NAPI_PREFIX = 'Napi bevitel ';
 var EREDETI_FAJL_ID = '1VoH4VfDXrsTW0Dt-RX-akk4sVNobUd5DGYTPyceXVP4'; // „2025 SS 1H”
 var SABLON_MACRO = '_Sablon Macro', SABLON_TERV = '_Sablon Terv';
-var VERZIO = '2.21';
+var VERZIO = '2.22';
 var NAP_SOROK = [10, 48, 86, 124];   // Terv sablon: napblokkok kezdősora
 var GYAK_SABLON = 8, SOR_MAX = 4, NAP_BLOKK = 38; // sablon: napi 8 gyakorlathely × 4 sor; napblokk magassága
 var INFO_LISTA = ['jó gyakorlat', 'kedvenc', 'nehéz a teremben', 'fájdalom', 'rossz gép', 'helyettesítve', 'semleges'];
@@ -999,7 +1000,8 @@ function nehezsegKorrekcio_(p, neh, terv, ut, elNeh) {
   if (!neh || !ut.length) return p;
   var elozoSuly = ut[0].suly;
   var elozoIsm = ut.map(function (s) { return s.ism; });
-  var kerek = function (x) { return Math.max(0, Math.round(x / terv.lepes) * terv.lepes); };
+  var kerek = function (x) { return Math.max(0, Math.round(x * 4) / 4); };
+  var csokkKerek = function (x) { var g = Math.min(terv.lepes, 2.5); return Math.max(0, Math.round(x / g) * g); };
   if (neh === 'nagyon könnyű') {
     if (p.dontes === 'Emelés') { p.suly = kerek(p.suly +
         terv.lepes); p.ok += ' +1 lépcső (nagyon könnyű edzés)'; }
@@ -1008,7 +1010,7 @@ function nehezsegKorrekcio_(p, neh, terv, ut, elNeh) {
   } else if (neh === 'nehéz' || neh === 'nagyon nehéz') {
     var nagyon = neh === 'nagyon nehéz', masodik = nagyon && elNeh === 'nagyon nehéz';
     if (masodik) {
-      p.suly = kerek(elozoSuly * (1 - terv.csokkArany));
+      p.suly = csokkKerek(elozoSuly * (1 - terv.csokkArany));
       p.celIsm = p.celIsm.map(function () { return Math.min(terv.min + 2, terv.max); });
       p.ok = 'Csökkentés (2. nagyon nehéz edzés egymás után)';
       return p;
@@ -1078,7 +1080,7 @@ function hetFeltoltes_(ss, het, elozoB) {
       p = nehezsegKorrekcio_(p, neh, tv, ut, elNeh);
       if (deload && p.suly !== '') {
         p.sorozat = Math.max(1, p.sorozat - 1);
-        p.suly = Math.round(p.suly * (1 - deloadArany) / tv.lepes) * tv.lepes;
+        var dg = Math.min(tv.lepes, 2.5); p.suly = Math.round(p.suly * (1 - deloadArany) / dg) * dg;
         p.celIsm = p.celIsm.map(function () { return tv.min; });
         p.rpe = 7; p.ok = 'Deload';
       }
@@ -1536,7 +1538,8 @@ function utolsoAdatsor_(sh) {
  * @return {Object} {dontes, suly, cel}
  */
 function dontes_(terv, utolso, elozo) {
-  var kerekit = function (x) { return Math.max(0, Math.round(x / terv.lepes) * terv.lepes); };
+  var kerekit = function (x) { return Math.max(0, Math.round(x * 4) / 4); };                 // emelés: pontos lépcső
+  var csokkKerek = function (x) { var g = Math.min(terv.lepes, 2.5); return Math.max(0, Math.round(x / g) * g); };
   if (!utolso || !utolso.length) {
     return {
       dontes: 'Kezdés',
@@ -1566,7 +1569,7 @@ function dontes_(terv, utolso, elozo) {
     var elozoAlatt = elozo && elozo.length && elozo[0].suly >= suly &&
       elozo.some(function (s) { return s.ism < terv.min; });
     if (elozoAlatt) {
-      return { dontes: 'Csökkentés', suly: kerekit(suly * (1 - terv.csokkArany)), cel: Math.min(terv.min +
+      return { dontes: 'Csökkentés', suly: csokkKerek(suly * (1 - terv.csokkArany)), cel: Math.min(terv.min +
           2, terv.max) + ' ism. × ' + terv.sorozat };
     }
     return { dontes: 'Tartás (ismételd)', suly: suly, cel: 'min. ' + terv.min + ' ism. minden sorozatban' };

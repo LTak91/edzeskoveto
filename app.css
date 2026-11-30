@@ -128,3 +128,26 @@ button { cursor: pointer; }
 .nav a.akt { color: var(--ac); font-weight: 600; }
 
 body.pihen { padding-bottom: calc(var(--nav-h) + var(--also-biztonsag) + 84px); }
+
+/* M3: bevitel és haladás */
+.doboz2 { background: var(--s1); border-radius: 20px; padding: 14px; display: flex; align-items: center; gap: 14px; }
+.nagyszam { width: 120px; background: transparent; border: 0; font-size: 38px; font-weight: 700; padding: 0; }
+.nagyszam::placeholder, .makro input::placeholder { color: #4A525B; }
+.gyuru { width: 104px; height: 104px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; }
+.gyuru > div { width: 82px; height: 82px; border-radius: 50%; background: var(--s1); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; }
+.gyuru b { font-size: 20px; } .gyuru span { font-size: 11px; color: var(--mu); }
+.makro { display: flex; flex-direction: column; gap: 3px; }
+.makro-fej { display: flex; justify-content: space-between; font-size: 13px; } .makro-fej span { color: var(--mu); }
+.makro input { background: var(--bg); border: 1px solid var(--s2); border-radius: 10px; min-height: 40px; padding: 0 10px;
+  font-size: 17px; font-weight: 600; width: 100%; }
+.savh { height: 6px; border-radius: 3px; background: var(--s2); overflow: hidden; } .savh div { height: 6px; border-radius: 3px; }
+.mezo select { min-height: 48px; border-radius: 14px; border: 1px solid var(--s2); background: var(--s1); padding: 0 12px; font-size: 15px; }
+.csempek { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px 18px 4px; }
+.csempe { background: var(--s1); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.csempe b { font-size: 24px; } .csempe .chip { font-size: 11px; }
+.blokk .doboz { margin-top: 10px; }
+.oszlopok { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; align-items: end; height: 120px; }
+.oszlopok > div { display: flex; flex-direction: column; align-items: center; gap: 4px; justify-content: flex-end; height: 100%; font-size: 11px; }
+.oszlopok i { display: block; width: 100%; border-radius: 8px; background: var(--s2); }
+.oszlopok i.ak { background: var(--ac); } .oszlopok .ac { color: var(--ac); font-weight: 700; }
