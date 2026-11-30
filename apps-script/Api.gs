@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.0.1 (2026-11-30)
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.1 (2026-11-30) – sorozatonként az előző edzés eredménye (mult)
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '1.0.1';
+var API_VERZIO = '1.1';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -130,7 +130,7 @@ function hetJson_(ss) {
   var het = { het: ymd_(sh.getRange('B2').getValue()), fejlec: String(sh.getRange('A3').getValue()),
     deload: sh.getRange('L1').getValue() === true, napok: [],
     listak: { allapot: ['Elvégezve', 'Kihagyás ', 'Félbeszakadt '], nehezseg: NEHEZSEG_LISTA, info: INFO_LISTA } };
-  var nap = null, gy = null;
+  var nap = null, gy = null, mult = multEdzes_(ss, het.het);
   for (var i = 0; i < n; i++) {
     var r = v[i], jel = r[11], sor = i + 1;
     if (jel === 'D') {
@@ -142,14 +142,16 @@ function hetJson_(ss) {
     if (jel === 'S') {
       if (r[13] === 1 || !gy || gy.nev !== r[12]) {
         var c = String(r[2] || '').split('\n');
-        gy = { nev: r[12], info: String(r[1] || ''), cimke: c[0] || '', tartomany: c[1] || '', sorozatok: [] };
+        gy = { nev: r[12], info: String(r[1] || ''), cimke: c[0] || '', tartomany: c[1] || '', sorozatok: [],
+          multDatum: mult[r[12]] ? mult[r[12]].datum : '' };
         nap.gyakorlatok.push(gy);
       } else if (r[13] === 2 && !gy.tartomany) {
         gy.tartomany = String(r[2] || '');
       }
       gy.sorozatok.push({ s: r[13], sor: sor,
         cel: { suly: szamV_(r[4]), ism: szamV_(r[5]), rpe: szamV_(r[6]) },
-        eredmeny: { suly: szamV_(r[7]), ism: szamV_(r[8]), rpe: szamV_(r[9]) }, jel: String(r[10] || '') });
+        eredmeny: { suly: szamV_(r[7]), ism: szamV_(r[8]), rpe: szamV_(r[9]) }, jel: String(r[10] || ''),
+        mult: mult[r[12]] && mult[r[12]].s[r[13]] || null });
       continue;
     }
     if (jel === 'N') {
@@ -160,6 +162,19 @@ function hetJson_(ss) {
     }
   }
   return het;
+}
+
+/** Gyakorlatonként az aktuális hét előtti utolsó edzés sorozatai a Naplóból (deload hetek nélkül). */
+function multEdzes_(ss, hetYmd) {
+  var gy = naploEdzesek_(ss), ki = {};
+  Object.keys(gy).forEach(function (nev) {
+    var d = Object.keys(gy[nev]).filter(function (k) { return k < hetYmd; }).sort().pop();
+    if (!d) return;
+    var s = {};
+    gy[nev][d].forEach(function (x) { s[x.sorozat] = { suly: x.suly, ism: x.ism, rpe: x.rpe === '' ? null : x.rpe }; });
+    ki[nev] = { datum: d, s: s };
+  });
+  return ki;
 }
 
 /** Egy gyakorlat sorozatsora az adott napon. */

@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.2.4';
+var APP_VERZIO = '0.2.5';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -213,8 +213,10 @@ function aktErtek(g) {
 }
 
 function aktivKartya(g, s, si) {
-  return '<div class="aktiv"><div class="aktiv-fej"><b>' + (si + 1) + '. sorozat</b><span class="num">cél: ' +
-    szam(s.cel.suly) + ' kg × ' + szam(s.cel.ism) + ' · RPE ' + szam(s.cel.rpe) + '</span></div>' +
+  var m = s.mult;
+  return '<div class="aktiv"><div class="aktiv-fej"><b>' + (si + 1) + '. sorozat</b>' +
+    (m ? '<span class="mult num">múlt: ' + szam(m.suly) + ' × ' + szam(m.ism) + (m.rpe !== null && m.rpe !== undefined ? ' · ' + szam(m.rpe) : '') + '</span>' : '') +
+    '<span class="num">cél: ' + szam(s.cel.suly) + ' kg × ' + szam(s.cel.ism) + ' · RPE ' + szam(s.cel.rpe) + '</span></div>' +
     '<div class="leptetok">' +
     lepteto('Súly (kg)', 'suly', S.akt.suly, SULY_LEPES) + lepteto('Ismétlés', 'ism', S.akt.ism, 1) + '</div>' +
     '<div><div class="cimke" style="margin-top:0">RPE – mennyire volt nehéz? (10 = nem ment volna több)</div>' +
