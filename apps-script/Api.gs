@@ -347,8 +347,8 @@ function generalas_(ss, hetek) {
       if (r[13] === 1 && Math.random() < 0.3) sh.getRange(i + 1, 2).setValue(veletlen_(INFO_LISTA));
       db++;
     }
-    // napi bevitel a hét 7 napjára
-    var alap = 84 - 0.3 * w;
+    // napi bevitel a hét 7 napjára – a legutóbbi beírt testsúlyból indul, hetente kb. −0,3 kg
+    var alap = utolsoSuly_(ss) - 0.3;
     for (var nap = 0; nap < 7; nap++) {
       var dt = new Date(het); dt.setDate(dt.getDate() + nap);
       try {
@@ -363,6 +363,13 @@ function generalas_(ss, hetek) {
     ki.push({ het: ymd_(het), sorozat: db, forgatokonyv: forg });
   }
   return ki;
+}
+
+function utolsoSuly_(ss) {
+  var napi = ss.getSheetByName(LAP.NAPI), n = napi.getLastRow(), v = null;
+  if (n >= 2) napi.getRange(2, 1, n - 1, 2).getValues().forEach(function (x) {
+    if (x[0] instanceof Date && szamV_(x[1]) !== null) v = szamV_(x[1]); });
+  return v || 80;
 }
 
 function veletlen_(l) { return l[Math.floor(Math.random() * l.length)]; }
