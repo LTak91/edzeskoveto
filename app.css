@@ -88,7 +88,7 @@ button { cursor: pointer; }
   display: flex; flex-direction: column; gap: 12px; }
 .aktiv-fej { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .aktiv-fej b { font-size: 15px; flex: none; } .aktiv-fej span { font-size: 13px; color: var(--mu); text-align: right; }
-.aktiv-fej .mult { color: #6B747C; flex: 1; text-align: center; white-space: nowrap; }
+.aktiv-fej .mult { color: #858E96; flex: 1; text-align: center; white-space: nowrap; }
 .leptetok { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .lepteto { background: var(--bg); border-radius: 16px; padding: 10px 6px; display: flex; flex-direction: column;
   align-items: center; gap: 6px; }
