@@ -5,6 +5,9 @@
   --nav-h: 58px; --also-biztonsag: max(6px, calc(env(safe-area-inset-bottom) - 16px));
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body, button, a, input { touch-action: manipulation; }
+html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+button, .chip, .nav a { -webkit-user-select: none; user-select: none; }
 html, body { margin: 0; background: var(--bg); color: var(--tx);
   font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
 body { padding-top: calc(env(safe-area-inset-top) + 26px); padding-bottom: calc(var(--nav-h) + var(--also-biztonsag) + 8px); }

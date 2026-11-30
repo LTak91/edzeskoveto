@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.2.3';
+var APP_VERZIO = '0.2.4';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -357,6 +357,15 @@ window.addEventListener('offline', allapotJelzo);
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible') { szinkron(); frissit(); pihenoRajz(); if (/^#\/gy\//.test(location.hash)) ebrenTart(true); }
 });
+
+// dupla koppintás: ne nagyítson / ne mozdítsa el a képernyőt (iOS)
+var utolsoErintes = 0;
+document.addEventListener('touchend', function (e) {
+  var most = Date.now();
+  if (most - utolsoErintes < 350 && e.target.closest('button, a, .chip')) { e.preventDefault(); e.target.click(); }
+  utolsoErintes = most;
+}, { passive: false });
+document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 render();
