@@ -89,10 +89,11 @@ button { cursor: pointer; }
 .lepteto { background: var(--bg); border-radius: 16px; padding: 10px 6px; display: flex; flex-direction: column;
   align-items: center; gap: 6px; }
 .lepteto label { font-size: 12px; color: var(--mu); }
-.lepteto div { display: flex; align-items: center; gap: 6px; }
-.lepteto button { width: 46px; height: 46px; border-radius: 12px; border: 0; background: var(--s2); font-size: 24px; }
-.lepteto input { width: 76px; text-align: center; background: transparent; border: 0; font-size: 32px; font-weight: 700;
+.lepteto div { display: flex; align-items: center; gap: 4px; }
+.lepteto button { width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--s2); font-size: 22px; flex: none; }
+.lepteto input { width: 100%; min-width: 0; text-align: center; background: transparent; border: 0; font-size: 28px; font-weight: 700;
   padding: 0; }
+.lepteto { padding: 10px 4px; min-width: 0; }
 .rpek { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* pihenő sáv */
@@ -100,9 +101,9 @@ button { cursor: pointer; }
   background: var(--s2); border-radius: 18px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px;
   box-shadow: 0 8px 30px rgba(0,0,0,.45); z-index: 20; }
 .piheno[hidden] { display: none; }
-.piheno .ido { font-size: 26px; font-weight: 700; min-width: 74px; }
-.piheno .fel { flex: 1; font-size: 13px; color: var(--mu); }
-.piheno button { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 0; background: var(--s1); font-weight: 600; }
+.piheno .ido { font-size: 24px; font-weight: 700; min-width: 64px; }
+.piheno .fel { flex: 1; font-size: 13px; color: var(--mu); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.piheno button { min-height: 44px; padding: 0 10px; white-space: nowrap; border-radius: 12px; border: 0; background: var(--s1); font-weight: 600; }
 .piheno.vege { background: var(--ac); color: var(--bg); } .piheno.vege .fel { color: #2b3410; }
 
 /* űrlap */
@@ -121,3 +122,5 @@ button { cursor: pointer; }
 .nav a { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #8A939B; text-decoration: none;
   font-size: 11px; }
 .nav a.akt { color: var(--ac); font-weight: 600; }
+
+body.pihen { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 84px); }

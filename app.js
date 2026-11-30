@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.2.0';
+var APP_VERZIO = '0.2.1';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -242,7 +242,7 @@ function sorozatKesz() {
   sorba({ a: 'sorozat', datum: n.datum, gyakorlat: g.nev, s: s.s, suly: S.akt.suly, ism: S.akt.ism, rpe: S.akt.rpe });
   var kov = g.sorozatok.findIndex(function (x) { return x.eredmeny.ism === null; });
   S.akt.si = kov;
-  if (kov >= 0) { aktErtek(g); pihenoIndit(pihenoMp(g), g.nev + ' · ' + (kov + 1) + '. sorozat jön'); }
+  if (kov >= 0) { aktErtek(g); pihenoIndit(pihenoMp(g), (kov + 1) + '. sorozat jön'); }
   else { var kg = n.gyakorlatok.findIndex(function (x) { return !gyKesz(x); });
     if (kg >= 0) pihenoIndit(pihenoMp(g), 'Következő: ' + n.gyakorlatok[kg].nev); }
   render();
@@ -272,16 +272,17 @@ var pihTimer = null;
 function pihenoIndit(mp, fel) { S.pih = { veg: Date.now() + mp * 1000, fel: fel }; ment('pih', S.pih); pihenoRajz(); }
 function pihenoRajz() {
   var el = $('#piheno'); clearInterval(pihTimer);
+  document.body.classList.toggle('pihen', !!S.pih);
   if (!S.pih) { el.hidden = true; return; }
   var tick = function () {
     var m = Math.round((S.pih.veg - Date.now()) / 1000), vege = m <= 0, a = Math.abs(m);
     el.className = 'piheno' + (vege ? ' vege' : '');
     el.innerHTML = '<span class="ido num">' + (vege ? '+' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0') + '</span>' +
       '<span class="fel">' + (vege ? 'Mehet! ' : 'Pihenő · ') + esc(S.pih.fel) + '</span>' +
-      (vege ? '' : '<button onclick="S.pih.veg+=30000;ment(\'pih\',S.pih)">+30 mp</button>') +
+      (vege ? '' : '<button onclick="S.pih.veg+=30000;ment(\'pih\',S.pih)">+30</button>') +
       '<button onclick="S.pih=null;ment(\'pih\',null);pihenoRajz()">' + (vege ? 'OK' : 'Kihagy') + '</button>';
     if (vege && !S.pih.jelzett) { S.pih.jelzett = true; if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
-    if (m < -300) { S.pih = null; ment('pih', null); el.hidden = true; clearInterval(pihTimer); }
+    if (m < -300) { S.pih = null; ment('pih', null); el.hidden = true; document.body.classList.remove('pihen'); clearInterval(pihTimer); }
   };
   el.hidden = false; tick(); pihTimer = setInterval(tick, 1000);
 }
