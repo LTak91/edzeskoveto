@@ -7,7 +7,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--tx);
   font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
-body { padding-top: calc(env(safe-area-inset-top) + 10px); padding-bottom: calc(var(--nav-h) + var(--also-biztonsag) + 8px); }
+body { padding-top: calc(env(safe-area-inset-top) + 26px); padding-bottom: calc(var(--nav-h) + var(--also-biztonsag) + 8px); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
