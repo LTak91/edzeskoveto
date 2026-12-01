@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.3 (2026-12-01) – fajtaDatum: melyik edzést melyik napon rögzítetted a napi bevitelben
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.4 (2026-12-01) – fajtaDatum: melyik edzést melyik napon rögzítetted a napi bevitelben
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '1.3';
+var API_VERZIO = '1.4';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -360,15 +360,14 @@ function generalas_(ss, hetek) {
       db++;
     }
     // napi bevitel a hét 7 napjára – a legutóbbi beírt testsúlyból indul, hetente kb. −0,3 kg
-    var alap = utolsoSuly_(ss) - 0.3, fajtaNap = {};
-    v.forEach(function (r) { if (r[11] === 'D') fajtaNap[ymd_(r[12])] = String(r[0]).split('  ·  ')[0]; });
+    var alap = utolsoSuly_(ss) - 0.3;
     for (var nap = 0; nap < 7; nap++) {
       var dt = new Date(het); dt.setDate(dt.getDate() + nap);
       try {
         irNapi_(ss, { datum: ymd_(dt), ch: Math.round(220 * (0.85 + Math.random() * 0.3)),
           feh: Math.round(180 * (0.9 + Math.random() * 0.2)), zsir: Math.round(60 * (0.8 + Math.random() * 0.4)),
           suly: Math.round((alap - nap * 0.05 + (Math.random() - 0.5) * 0.6) * 10) / 10,
-          lepes: 6000 + Math.round(Math.random() * 6000), fajta: fajtaNap[ymd_(dt)] || '' });
+          lepes: 6000 + Math.round(Math.random() * 6000) });   // edzésfajtát nem tölt: azt a felhasználó választja
       } catch (x) {}
     }
     SpreadsheetApp.flush();

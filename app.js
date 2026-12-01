@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.3.2';
+var APP_VERZIO = '0.3.3';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -71,10 +71,10 @@ function szinkron() {
       // a szerver elutasította (nem hálózati hiba): félretesszük, hogy ne akassza meg a sort
       S.hibak.unshift({ ido: Date.now(), op: op, hiba: (r && r.hiba) || 'ismeretlen' });
       S.hibak = S.hibak.slice(0, 20); ment('hibak', S.hibak);
-      S.sor.shift();
+      S.sor.shift(); hibaUzenet('a szerver nem mentette (' + ((r && r.hiba) || 'ismeretlen') + ')');
     }
     ment('sor', S.sor);
-    if (S.sor.length) szinkron(); else { allapotJelzo(); frissit(); }
+    if (S.sor.length) szinkron(); else { allapotJelzo(); var ba = $('#bev-allapot'); if (ba) ba.textContent = bevAllapot(S.napi[S.bevNap]); frissit(); }
   }).catch(function () {
     S.szinkronban = false; allapotJelzo();
     clearTimeout(ujraproba); ujraproba = setTimeout(szinkron, 20000);
@@ -85,12 +85,15 @@ function frissit(kenyszer) {
   if (!S.cfg.key || (S.sor.length && !kenyszer)) return Promise.resolve();
   return apiGet('het').then(function (r) {
     if (r.ok && !S.sor.length) {
-      S.het = r.het; S.frissitve = Date.now(); ment('het', S.het); ment('frissitve', S.frissitve); render();
+      S.het = r.het; S.frissitve = Date.now(); ment('het', S.het); ment('frissitve', S.frissitve); if (!szerkesztes()) render();
     } else if (!r.ok) { hibaUzenet(r.hiba); }
   }).catch(function () { allapotJelzo(); });
 }
 
-function hibaUzenet(h) { var el = $('#hibasav'); if (el) { el.textContent = 'Hiba: ' + h; el.hidden = false; } }
+function hibaUzenet(h) { S.utolsoHiba = { ido: Date.now(), szoveg: h }; hibaMutat(); }
+function hibaMutat() { var el = $('#hibasav'), x = S.utolsoHiba;
+  if (el && x && Date.now() - x.ido < 600000) { el.textContent = 'Hiba: ' + x.szoveg; el.hidden = false; } }
+function szerkesztes() { var a = document.activeElement; return !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
 
 function allapotJelzo() {
   var el = $('#szinkron'); if (!el) return;
@@ -338,7 +341,7 @@ function napBetolt(d) {
   apiGet('nap', { datum: d }).then(function (r) {
     napBetolt.fut = null;
     if (r.ok) { var helyi = S.napi[d] && S.napi[d]._helyi && S.sor.length; if (!helyi) { S.napi[d] = r.nap; ment('napi', S.napi); }
-      if (/^#\/bevitel/.test(location.hash)) render(); }
+      if (/^#\/bevitel/.test(location.hash) && !szerkesztes()) render(); }
     else hibaUzenet(r.hiba);
   }).catch(function () { napBetolt.fut = null; });
 }
@@ -374,12 +377,12 @@ function nezetBevitel() {
   var szaz = function (v, cel) { return cel ? Math.min(100, Math.round((v || 0) / cel * 100)) : 0; };
   var mezo = function (id, fel, v, mod, egys, cel, szin) {
     return '<div class="makro"><div class="makro-fej"><label for="' + id + '">' + fel + '</label><span class="num">' + (cel ? '/ ' + szam(cel) + ' ' + egys : egys) + '</span></div>' +
-      '<input id="' + id + '" class="num" inputmode="' + mod + '" value="' + esc(szam(v)) + '" placeholder="–">' +
+      '<input id="' + id + '" class="num" inputmode="' + mod + '" onchange="napiMezo(\'' + d + '\',\'' + id.slice(2) + '\',this)" value="' + esc(szam(v)) + '" placeholder="–">' +
       (cel ? '<div class="savh"><div style="width:' + szaz(v, cel) + '%;background:' + szin + '"></div></div>' : '') + '</div>';
   };
   h += '<div class="lista">';
   h += '<div class="doboz2"><div style="flex:1"><label for="n-suly" class="halv">Testsúly (reggel)</label>' +
-    '<div style="display:flex;align-items:baseline;gap:6px"><input id="n-suly" class="nagyszam num" inputmode="decimal" value="' + esc(szam(n.suly)) + '" placeholder="–"><span class="halv">kg</span></div></div>' +
+    '<div style="display:flex;align-items:baseline;gap:6px"><input id="n-suly" class="nagyszam num" inputmode="decimal" onchange="napiMezo(\'' + d + '\',\'suly\',this)" value="' + esc(szam(n.suly)) + '" placeholder="–"><span class="halv">kg</span></div></div>' +
     '<div class="chipek" style="flex-direction:column;align-items:flex-end">' +
     (n.suly !== null && n.suly !== undefined ? dSuly(n.suly, elozo === null ? null : Math.round(elozo * 10) / 10).replace(/ ([\d,.]+)<\/span>$/, ' a múlt heti átlaghoz</span>') +
       (ehet.length > 1 ? dSuly(n.suly, ehet[0][1]).replace(/ ([\d,.]+)<\/span>$/, ' a hét eleje óta</span>') : '') : '') + '</div></div>';
@@ -389,31 +392,40 @@ function nezetBevitel() {
     mezo('n-zsir', 'Zsír', n.zsir, 'numeric', 'g', c.zsir, '#D7A6F0') + '</div></div>';
   h += '<div class="doboz2" style="flex-direction:column;align-items:stretch">' + mezo('n-lepes', 'Lépésszám', n.lepes, 'numeric', 'lépés', c.lepes, 'var(--ac)') + '</div>';
   h += '<div class="doboz2" style="flex-direction:column;align-items:stretch;gap:10px">' +
-    '<div class="mezo" style="margin:0"><label for="n-fajta">Edzés fajta</label><select id="n-fajta"><option value=""></option>' +
+    '<div class="mezo" style="margin:0"><label for="n-fajta">Edzés fajta</label><select id="n-fajta" onchange="napiMezo(\'' + d + '\',\'fajta\',this)"><option value=""></option>' +
     (n.fajtak || []).map(function (f) { var v = n.fajta || '';
       return '<option' + (f === v ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select></div>' +
-    '<div class="mezo" style="margin:0"><label for="n-cardio">Cardio</label><input id="n-cardio" value="' + esc(n.cardio) + '" placeholder="pl. 30 perc séta"></div>' +
-    '<div class="mezo" style="margin:0"><label for="n-info">Megjegyzés</label><input id="n-info" value="' + esc(n.info) + '" placeholder="pl. rosszul aludtam"></div></div>';
-  h += '</div><div class="also"><button class="gomb" onclick="napiMent(\'' + d + '\')">Mentés</button>' +
-    (n._helyi ? '<div class="halv" style="text-align:center">Helyben mentve' + (S.sor.length ? ', küldésre vár' : ', elküldve') + '</div>' : '') + '</div>';
+    '<div class="mezo" style="margin:0"><label for="n-cardio">Cardio</label><input id="n-cardio" onchange="napiMezo(\'' + d + '\',\'cardio\',this)" value="' + esc(n.cardio) + '" placeholder="pl. 30 perc séta"></div>' +
+    '<div class="mezo" style="margin:0"><label for="n-info">Megjegyzés</label><input id="n-info" onchange="napiMezo(\'' + d + '\',\'info\',this)" value="' + esc(n.info) + '" placeholder="pl. rosszul aludtam"></div></div>';
+  h += '</div><div class="halv" id="bev-allapot" style="text-align:center;padding:4px 0 12px">' + bevAllapot(n) + '</div>';
   return h;
 }
 
 function tenyDatum(n) { return (S.het && S.het.fajtaDatum && S.het.fajtaDatum[n.cim]) || ''; }
 function edzesNap(d) { return napok().filter(function (x) { return x.datum === d; })[0] || null; }
 
-function napiMent(d) {
-  var n = S.napi[d] || {}, v = function (id) { var x = $(id); return x ? x.value.trim() : ''; };
-  var sz = function (id) { var t = v(id).replace(/\s/g, '').replace(',', '.'); return t === '' ? null : Number(t); };
-  var uj = { suly: sz('#n-suly'), ch: sz('#n-ch'), feh: sz('#n-feh'), zsir: sz('#n-zsir'), lepes: sz('#n-lepes'),
-    fajta: v('#n-fajta'), cardio: v('#n-cardio'), info: v('#n-info') };
-  Object.assign(n, uj, { _helyi: true }); S.napi[d] = n; ment('napi', S.napi);
-  if (S.het) { var fd = S.het.fajtaDatum || (S.het.fajtaDatum = {});
-    Object.keys(fd).forEach(function (k) { if (fd[k] === d) delete fd[k]; });
-    if (uj.fajta && napok().some(function (x) { return x.cim === uj.fajta; })) fd[uj.fajta] = d;
+function bevAllapot(n) {
+  if (!n || !n._helyi) return 'A módosítások automatikusan mentődnek.';
+  return S.sor.some(function (o) { return o.a === 'napi'; }) ? 'Mentve a telefonon, küldésre vár…' : 'Mentve ✓';
+}
+
+/** Automatikus mentés: egy mező módosításakor (mező elhagyása / választás) csak az a mező megy a szerverre. */
+function napiMezo(d, k, el) {
+  var n = S.napi[d] || (S.napi[d] = {}), t = el.value.trim(), v;
+  if (['suly', 'ch', 'feh', 'zsir', 'lepes'].indexOf(k) >= 0) {
+    t = t.replace(/\s/g, '').replace(',', '.'); v = t === '' ? null : Number(t);
+    if (v !== null && isNaN(v)) { hibaUzenet('nem szám: ' + el.value); return; }
+  } else v = t;
+  var regi = n[k] === undefined ? (typeof v === 'number' || v === null ? null : '') : n[k];
+  if (regi === v) return;
+  n[k] = v; n._helyi = true; ment('napi', S.napi);
+  if (k === 'fajta' && S.het) { var fd = S.het.fajtaDatum || (S.het.fajtaDatum = {});
+    Object.keys(fd).forEach(function (x) { if (fd[x] === d) delete fd[x]; });
+    if (v && napok().some(function (x) { return x.cim === v; })) fd[v] = d;
     ment('het', S.het); }
-  sorba(Object.assign({ a: 'napi', datum: d }, uj));
-  render();
+  var op = { a: 'napi', datum: d }; op[k] = v; sorba(op);
+  // ne rajzoljuk újra, ha közben a következő mezőbe lépett (elveszne a fókusz)
+  setTimeout(function () { if (!szerkesztes()) render(); else { var s = $('#bev-allapot'); if (s) s.textContent = bevAllapot(n); } }, 0);
 }
 
 // ------------------------------------------------------------------ M3: haladás (heti összegzés)
@@ -474,7 +486,7 @@ function render() {
   if (ugyanaz) window.scrollTo(0, gorg); else window.scrollTo(0, 0);
   document.querySelectorAll('.nav a').forEach(function (a) {
     var k = a.getAttribute('data-nav'); a.className = (k === r[0] || (k === 'ma' && r[0] === 'gy')) ? 'akt' : ''; });
-  allapotJelzo();
+  allapotJelzo(); hibaMutat();
   ebrenTart(r[0] === 'gy');
 }
 
@@ -489,6 +501,7 @@ window.addEventListener('online', function () { szinkron(); });
 window.addEventListener('offline', allapotJelzo);
 var nyitottNap = ma();
 document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'hidden' && szerkesztes()) document.activeElement.blur();   // háttérbe tételkor is mentsen
   if (document.visibilityState === 'visible' && nyitottNap !== ma()) { nyitottNap = ma(); S.bevNap = null; S.nap = null; render(); }
   if (document.visibilityState === 'visible') { szinkron(); frissit(); pihenoRajz(); if (/^#\/gy\//.test(location.hash)) ebrenTart(true); }
 });
