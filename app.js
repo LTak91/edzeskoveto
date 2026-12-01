@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.3.1';
+var APP_VERZIO = '0.3.2';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -139,10 +139,10 @@ function nezetNap() {
   if (S.nap === null || S.nap >= l.length) S.nap = alapNap();
   var n = l[S.nap];
   var keszDb = n.gyakorlatok.filter(gyKesz).length, mostIdx = n.gyakorlatok.findIndex(function (g) { return !gyKesz(g); });
-  var h = fejlec(n.cim, datumSzoveg(n.datum));
+  var h = fejlec(n.cim, tenyDatum(n) ? datumSzoveg(tenyDatum(n)) : 'még nincs napi bevitelhez rendelve');
   h += '<div class="napok">' + l.map(function (x, i) {
     return '<button aria-pressed="' + (i === S.nap) + '" class="' + (napKesz(x) ? 'kesz' : '') + '" onclick="S.nap=' + i + ';render()">' +
-      '<b>' + esc(x.cim.charAt(0)) + '</b><span>' + esc(x.datum.slice(5).replace('-', '.')) + '.</span></button>';
+      '<b>' + esc(x.cim.charAt(0)) + '</b><span>' + (tenyDatum(x) ? esc(tenyDatum(x).slice(5).replace('-', '.')) + '.' : '–') + '</span></button>';
   }).join('') + '</div>';
   h += '<div class="blokk" style="margin-top:8px"><div class="chipek">' +
     '<span class="chip">' + esc(String(S.het.fejlec || '').split('·')[0].trim()) + '</span>' +
@@ -347,7 +347,7 @@ function napBetolt(d) {
 function bevitelAlapNap() {
   var t = ma(), h = S.het && S.het.het;
   if (!h || (t >= h && t <= napEltol(h, 6))) return t;
-  return h;
+  return napEltol(h, (new Date(t + 'T12:00:00').getDay() + 6) % 7);   // teszthéten: a mai hét napja
 }
 
 function nezetBevitel() {
@@ -355,7 +355,7 @@ function nezetBevitel() {
   napBetolt(d);
   var h = '<header class="fej"><div class="fej-sor">' +
     '<button class="vissza" aria-label="Előző nap" onclick="S.bevNap=napEltol(\'' + d + '\',-1);render()">' + ikon('M15 18l-6-6 6-6') + '</button>' +
-    '<div style="flex:1;text-align:center"><div class="halv">' + (d === ma() ? 'Ma' : edzesNap(d) ? esc(edzesNap(d).cim) : '&nbsp;') + '</div><h1 style="font-size:20px">' + esc(datumSzoveg(d)) + '</h1></div>' +
+    '<div style="flex:1;text-align:center"><div class="halv">' + (d === ma() ? 'Ma' : '&nbsp;') + '</div><h1 style="font-size:20px">' + esc(datumSzoveg(d)) + '</h1></div>' +
     '<button class="vissza" aria-label="Következő nap" onclick="S.bevNap=napEltol(\'' + d + '\',1);render()">' + ikon('M9 18l6-6-6-6') + '</button>' +
     '</div><div class="fej-sor" style="justify-content:flex-end"><button id="szinkron" class="szinkron" onclick="szinkron();frissit(true)"></button></div>' +
     '<div id="hibasav" class="halv hiba" hidden></div></header>';
@@ -390,7 +390,7 @@ function nezetBevitel() {
   h += '<div class="doboz2" style="flex-direction:column;align-items:stretch">' + mezo('n-lepes', 'Lépésszám', n.lepes, 'numeric', 'lépés', c.lepes, 'var(--ac)') + '</div>';
   h += '<div class="doboz2" style="flex-direction:column;align-items:stretch;gap:10px">' +
     '<div class="mezo" style="margin:0"><label for="n-fajta">Edzés fajta</label><select id="n-fajta"><option value=""></option>' +
-    (n.fajtak || []).map(function (f) { var v = n.fajta || (edzesNap(d) ? edzesNap(d).cim : '');
+    (n.fajtak || []).map(function (f) { var v = n.fajta || '';
       return '<option' + (f === v ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select></div>' +
     '<div class="mezo" style="margin:0"><label for="n-cardio">Cardio</label><input id="n-cardio" value="' + esc(n.cardio) + '" placeholder="pl. 30 perc séta"></div>' +
     '<div class="mezo" style="margin:0"><label for="n-info">Megjegyzés</label><input id="n-info" value="' + esc(n.info) + '" placeholder="pl. rosszul aludtam"></div></div>';
@@ -399,6 +399,7 @@ function nezetBevitel() {
   return h;
 }
 
+function tenyDatum(n) { return (S.het && S.het.fajtaDatum && S.het.fajtaDatum[n.cim]) || ''; }
 function edzesNap(d) { return napok().filter(function (x) { return x.datum === d; })[0] || null; }
 
 function napiMent(d) {
@@ -407,6 +408,10 @@ function napiMent(d) {
   var uj = { suly: sz('#n-suly'), ch: sz('#n-ch'), feh: sz('#n-feh'), zsir: sz('#n-zsir'), lepes: sz('#n-lepes'),
     fajta: v('#n-fajta'), cardio: v('#n-cardio'), info: v('#n-info') };
   Object.assign(n, uj, { _helyi: true }); S.napi[d] = n; ment('napi', S.napi);
+  if (S.het) { var fd = S.het.fajtaDatum || (S.het.fajtaDatum = {});
+    Object.keys(fd).forEach(function (k) { if (fd[k] === d) delete fd[k]; });
+    if (uj.fajta && napok().some(function (x) { return x.cim === uj.fajta; })) fd[uj.fajta] = d;
+    ment('het', S.het); }
   sorba(Object.assign({ a: 'napi', datum: d }, uj));
   render();
 }
@@ -482,7 +487,9 @@ function ebrenTart(kell) {
 window.addEventListener('hashchange', function () { if (!/^#\/gy\//.test(location.hash)) S.akt = null; render(); });
 window.addEventListener('online', function () { szinkron(); });
 window.addEventListener('offline', allapotJelzo);
+var nyitottNap = ma();
 document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible' && nyitottNap !== ma()) { nyitottNap = ma(); S.bevNap = null; S.nap = null; render(); }
   if (document.visibilityState === 'visible') { szinkron(); frissit(); pihenoRajz(); if (/^#\/gy\//.test(location.hash)) ebrenTart(true); }
 });
 
