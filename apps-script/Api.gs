@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.2 (2026-11-30) – napi bevitel kalóriatényezők, heti volumen az összegzésben
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.3 (2026-12-01) – fajtaDatum: melyik edzést melyik napon rögzítetted a napi bevitelben
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '1.2';
+var API_VERZIO = '1.3';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -130,6 +130,7 @@ function hetJson_(ss) {
   var het = { het: ymd_(sh.getRange('B2').getValue()), fejlec: String(sh.getRange('A3').getValue()),
     deload: sh.getRange('L1').getValue() === true, napok: [],
     listak: { allapot: ['Elvégezve', 'Kihagyás ', 'Félbeszakadt '], nehezseg: NEHEZSEG_LISTA, info: INFO_LISTA } };
+  het.fajtaDatum = fajtaDatum_(ss, het.het);
   var nap = null, gy = null, mult = multEdzes_(ss, het.het);
   for (var i = 0; i < n; i++) {
     var r = v[i], jel = r[11], sor = i + 1;
@@ -162,6 +163,17 @@ function hetJson_(ss) {
     }
   }
   return het;
+}
+
+/** A hét napjai közül melyiken melyik edzésfajtát rögzítetted a napi bevitelben (Napi lap: A dátum, H fajta). */
+function fajtaDatum_(ss, hetYmd) {
+  var napi = ss.getSheetByName(LAP.NAPI), n = napi.getLastRow(), ki = {};
+  if (n < 2 || !hetYmd) return ki;
+  var h0 = new Date(hetYmd + 'T12:00:00'), h7 = new Date(h0); h7.setDate(h7.getDate() + 7);
+  napi.getRange(2, 1, n - 1, 8).getValues().forEach(function (x) {
+    if (x[0] instanceof Date && x[0] >= hetfo_(h0) && x[0] < h7 && x[7]) ki[String(x[7])] = ymd_(x[0]);
+  });
+  return ki;
 }
 
 /** Gyakorlatonként az aktuális hét előtti utolsó edzés sorozatai a Naplóból (deload hetek nélkül). */
@@ -348,14 +360,15 @@ function generalas_(ss, hetek) {
       db++;
     }
     // napi bevitel a hét 7 napjára – a legutóbbi beírt testsúlyból indul, hetente kb. −0,3 kg
-    var alap = utolsoSuly_(ss) - 0.3;
+    var alap = utolsoSuly_(ss) - 0.3, fajtaNap = {};
+    v.forEach(function (r) { if (r[11] === 'D') fajtaNap[ymd_(r[12])] = String(r[0]).split('  ·  ')[0]; });
     for (var nap = 0; nap < 7; nap++) {
       var dt = new Date(het); dt.setDate(dt.getDate() + nap);
       try {
         irNapi_(ss, { datum: ymd_(dt), ch: Math.round(220 * (0.85 + Math.random() * 0.3)),
           feh: Math.round(180 * (0.9 + Math.random() * 0.2)), zsir: Math.round(60 * (0.8 + Math.random() * 0.4)),
           suly: Math.round((alap - nap * 0.05 + (Math.random() - 0.5) * 0.6) * 10) / 10,
-          lepes: 6000 + Math.round(Math.random() * 6000) });
+          lepes: 6000 + Math.round(Math.random() * 6000), fajta: fajtaNap[ymd_(dt)] || '' });
       } catch (x) {}
     }
     SpreadsheetApp.flush();
