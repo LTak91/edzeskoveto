@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.4.0';
+var APP_VERZIO = '0.4.1';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -67,7 +67,7 @@ function szinkron() {
     S.szinkronban = false;
     if (r && r.ok) {
       S.sor.shift();
-      if (r.terv && !S.sor.some(function (o) { return o.a === 'tervMentes' || o.a === 'katalogusUj'; })) {
+      if (r.terv && !S.sor.some(function (o) { return /^(tervMentes|katalogusUj|katalogusLepes)$/.test(o.a); })) {
         r.terv._helyi = true; S.terv = r.terv; ment('terv', S.terv); betoltve.terv = Date.now();
         if (/^#\/terv/.test(location.hash) && !szerkesztes()) render(); }
     } else {
@@ -437,7 +437,7 @@ var tervIdozito = null;
 
 function tervBetolt(kenyszer) {
   if (!S.cfg.key || tervBetolt.fut || (!kenyszer && Date.now() - (betoltve.terv || 0) < 60000)) return;
-  if (S.sor.some(function (o) { return o.a === 'tervMentes' || o.a === 'katalogusUj'; })) return;   // helyi módosítás vár
+  if (S.sor.some(function (o) { return /^(tervMentes|katalogusUj|katalogusLepes)$/.test(o.a); })) return;   // helyi módosítás vár
   tervBetolt.fut = true; betoltve.terv = Date.now();
   apiGet('terv').then(function (r) {
     tervBetolt.fut = false;
@@ -458,7 +458,7 @@ function tervSor(g) {
 }
 function tervAllapot() {
   if (S.terv && S.terv._ures) return '<span class="hiba">Egy edzésnapon még nincs gyakorlat: addig nem mentődik.</span>';
-  if (S.sor.some(function (o) { return o.a === 'tervMentes' || o.a === 'katalogusUj'; })) return 'Mentve a telefonon, küldésre vár…';
+  if (S.sor.some(function (o) { return /^(tervMentes|katalogusUj|katalogusLepes)$/.test(o.a); })) return 'Mentve a telefonon, küldésre vár…';
   return S.terv && S.terv._helyi ? 'Mentve ✓' : 'A módosítások automatikusan mentődnek.';
 }
 
@@ -540,6 +540,15 @@ function nezetTervGyak(ni, gi) {
   }
   h += '<div class="leptetok">' + tLep('Sorozat', cel, 'sorozat', g.sorozat, 1, K.sorozatMin, K.sorozatMax) + tLep('Cél RPE', cel, 'rpe', g.rpe, 0.5, K.rpeMin, K.rpeMax) +
     tLep('Ism. min', cel, 'min', g.min, 1, K.ismMin, K.ismMax) + tLep('Ism. max', cel, 'max', g.max, 1, K.ismMin, K.ismMax) + '</div>';
+  var kat = g.nev ? katalogusElem(g.nev) : null;
+  if (kat) {
+    var lp = Number(kat.lepes) || 2.5;
+    h += '<div class="cimke">Súlylépcső – emeléskor ennyivel nő a súly (minden napon közös)</div>' +
+      '<div class="szeg" style="grid-template-columns:repeat(6,minmax(0,1fr))">' + [1, 1.25, 2, 2.5, 5].map(function (x) {
+        return '<button aria-pressed="' + (lp === x) + '" onclick="katLepes(celObj(\'' + cel + '\').nev,' + x + ')">' + szam(x) + '</button>'; }).join('') +
+      '<input class="num" inputmode="decimal" aria-label="Egyéb súlylépcső (kg)" value="' + ([1, 1.25, 2, 2.5, 5].indexOf(lp) < 0 ? esc(szam(lp)) : '') + '" placeholder="más" ' +
+      'style="min-width:0;border-radius:12px;border:1px solid var(--s2);background:var(--s1);text-align:center" onchange="katLepes(celObj(\'' + cel + '\').nev,this.value)"></div>';
+  }
   h += '<div class="mezo" style="margin-top:14px"><label for="t-kezdo">Kezdősúly (kg) – üresen hagyva az előzményekből számol</label>' +
     '<input id="t-kezdo" inputmode="decimal" value="' + esc(szam(g.kezdo)) + '" placeholder="–" onchange="tervMezo(\'' + cel + '\',\'kezdo\',this.value,' + uj + ')"></div>' +
     '<div class="mezo"><label for="t-piheno">Pihenő</label><input id="t-piheno" value="' + esc(g.piheno) + '" placeholder="pl. 2–3 perc" onchange="tervMezo(\'' + cel + '\',\'piheno\',this.value,' + uj + ')"></div>' +
@@ -574,6 +583,16 @@ function tervMezo(cel, k, v, uj) {
 function tervGyakValt(cel, v, uj) {
   if (v === '__uj') { S.katUj = { nev: '', izom: S.terv.izomcsoportok[0] || '', eszkoz: '', lepes: 2.5 }; render(); return; }
   S.katUj = null; celObj(cel).nev = v; if (!uj) tervMent(); render();
+}
+function katLepes(nev, v) {
+  var l = Number(String(v).replace(/\s/g, '').replace(',', '.')), k = katalogusElem(nev);
+  if (!k) return;
+  if (!(l > 0 && l <= 50)) { hibaUzenet('hibás súlylépcső: ' + v); return; }
+  if (Number(k.lepes) === l) return;
+  k.lepes = l; S.terv._helyi = true; ment('terv', S.terv);
+  S.sor = S.sor.filter(function (o, i) { return !(o.a === 'katalogusLepes' && o.nev === nev) || (i === 0 && S.szinkronban); });
+  sorba({ a: 'katalogusLepes', nev: nev, lepes: l });
+  if (!szerkesztes()) render();
 }
 function katalogusFelvesz(cel) {
   var k = S.katUj, nev = String(k.nev || '').trim(); if (!nev) { hibaUzenet('add meg a gyakorlat nevét'); return; }

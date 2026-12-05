@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.5 (2026-12-05) – edzésterv szerkesztése az appból (Terv + Katalógus lap)
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.6 (2026-12-05) – edzésterv szerkesztése az appból (Terv + Katalógus lap), súlylépcső gyakorlatonként
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '1.5';
+var API_VERZIO = '1.6';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -67,6 +67,7 @@ function feldolgoz_(d) {
       case 'napi': return irasZarral_(ss, d, irNapi_);
       case 'terv': return { ok: true, terv: tervJson_(ss) };
       case 'tervMentes': var tm = irasZarral_(ss, d, irTerv_); if (tm.ok) tm.terv = tervJson_(ss); return tm;
+      case 'katalogusLepes': var kl = irasZarral_(ss, d, irKatalogusLepes_); if (kl.ok) kl.terv = tervJson_(ss); return kl;
       case 'katalogusUj': var ku = irasZarral_(ss, d, irKatalogus_); if (ku.ok) ku.terv = tervJson_(ss); return ku;
       case 'kovetkezoHet':
         if (d.uuid && marVolt_(ss, d.uuid)) return { ok: true, ismetelt: true, het: hetJson_(ss) };
@@ -466,4 +467,13 @@ function irKatalogus_(ss, d) {
   k.getRange(n + 1, 1, 1, 5).setValues([[nev, izom, String(d.eszkoz || ''), Number(d.lepes) || 2.5, szin]]);
   if (szin) k.getRange(n + 1, 5).setBackground(szin);
   return { sor: n + 1 };
+}
+
+/** Egy gyakorlat súlylépcsője (Katalógus D oszlop): emeléskor ennyivel nő a súly. */
+function irKatalogusLepes_(ss, d) {
+  var nev = String(d.nev || ''), l = Number(d.lepes);
+  if (!(l > 0 && l <= 50)) throw new Error('hibás súlylépcső: ' + d.lepes);
+  var k = ss.getSheetByName(LAP.KATALOGUS), n = k.getLastRow(), v = k.getRange(2, 1, Math.max(n - 1, 1), 1).getValues();
+  for (var i = 0; i < v.length; i++) if (String(v[i][0]) === nev) { k.getRange(i + 2, 4).setValue(l); return { sor: i + 2 }; }
+  throw new Error('nincs a katalógusban: ' + nev);
 }
