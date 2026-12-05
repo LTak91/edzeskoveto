@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.6 (2026-12-05) – edzésterv szerkesztése az appból (Terv + Katalógus lap), súlylépcső gyakorlatonként
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.7 (2026-12-05) – súlylépcső gyakorlatonként (Terv szerkesztő és edzés közbeni léptető)
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '1.6';
+var API_VERZIO = '1.7';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -131,6 +131,8 @@ function hetJson_(ss) {
   var sh = ss.getSheetByName(LAP.EDZES);
   var n = sh.getLastRow();
   var v = sh.getRange(1, 1, n, 14).getValues();
+  var lepesek = {}, kk = ss.getSheetByName(LAP.KATALOGUS);
+  if (kk.getLastRow() >= 2) kk.getRange(2, 1, kk.getLastRow() - 1, 4).getValues().forEach(function (x) { if (x[0]) lepesek[x[0]] = szamV_(x[3]) || 2.5; });
   var het = { het: ymd_(sh.getRange('B2').getValue()), fejlec: String(sh.getRange('A3').getValue()),
     deload: sh.getRange('L1').getValue() === true, napok: [],
     listak: { allapot: ['Elvégezve', 'Kihagyás ', 'Félbeszakadt '], nehezseg: NEHEZSEG_LISTA, info: INFO_LISTA } };
@@ -147,7 +149,7 @@ function hetJson_(ss) {
     if (jel === 'S') {
       if (r[13] === 1 || !gy || gy.nev !== r[12]) {
         var c = String(r[2] || '').split('\n');
-        gy = { nev: r[12], info: String(r[1] || ''), cimke: c[0] || '', tartomany: c[1] || '', sorozatok: [],
+        gy = { nev: r[12], info: String(r[1] || ''), cimke: c[0] || '', tartomany: c[1] || '', sorozatok: [], lepes: lepesek[r[12]] || 2.5,
           multDatum: mult[r[12]] ? mult[r[12]].datum : '' };
         nap.gyakorlatok.push(gy);
       } else if (r[13] === 2 && !gy.tartomany) {

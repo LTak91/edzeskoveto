@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.4.1';
+var APP_VERZIO = '0.4.2';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -219,13 +219,19 @@ function aktErtek(g) {
   else { S.akt.suly = s.cel.suly; S.akt.ism = s.cel.ism; S.akt.rpe = s.cel.rpe; }
 }
 
+/** A gyakorlat súlylépcsője: a hét adataiból, ha még régi az API, a betöltött tervkatalógusból; végső esetben 2,5 kg. */
+function gyLepes(g) {
+  if (g && Number(g.lepes) > 0) return Number(g.lepes);
+  var k = g && katalogusElem(g.nev); return k && Number(k.lepes) > 0 ? Number(k.lepes) : SULY_LEPES;
+}
+
 function aktivKartya(g, s, si) {
   var m = s.mult;
   return '<div class="aktiv"><div class="aktiv-fej"><b>' + (si + 1) + '. sorozat</b>' +
     (m ? '<span class="mult num">múlt: ' + szam(m.suly) + ' × ' + szam(m.ism) + (m.rpe !== null && m.rpe !== undefined ? ' · ' + szam(m.rpe) : '') + '</span>' : '') +
     '<span class="num">cél: ' + szam(s.cel.suly) + ' kg × ' + szam(s.cel.ism) + ' · RPE ' + szam(s.cel.rpe) + '</span></div>' +
     '<div class="leptetok">' +
-    lepteto('Súly (kg)', 'suly', S.akt.suly, SULY_LEPES) + lepteto('Ismétlés', 'ism', S.akt.ism, 1) + '</div>' +
+    lepteto('Súly (kg) · ±' + szam(gyLepes(g)), 'suly', S.akt.suly, gyLepes(g)) + lepteto('Ismétlés', 'ism', S.akt.ism, 1) + '</div>' +
     '<div><div class="cimke" style="margin-top:0">RPE – mennyire volt nehéz? (10 = nem ment volna több)</div>' +
     '<div class="szeg rpek">' + RPE_LISTA.map(function (r) {
       return '<button aria-pressed="' + (Number(S.akt.rpe) === r) + '" onclick="S.akt.rpe=' + r + ';render()">' + szam(r) + '</button>';
@@ -590,6 +596,7 @@ function katLepes(nev, v) {
   if (!(l > 0 && l <= 50)) { hibaUzenet('hibás súlylépcső: ' + v); return; }
   if (Number(k.lepes) === l) return;
   k.lepes = l; S.terv._helyi = true; ment('terv', S.terv);
+  napok().forEach(function (n) { n.gyakorlatok.forEach(function (g) { if (g.nev === nev) g.lepes = l; }); }); if (S.het) ment('het', S.het);
   S.sor = S.sor.filter(function (o, i) { return !(o.a === 'katalogusLepes' && o.nev === nev) || (i === 0 && S.szinkronban); });
   sorba({ a: 'katalogusLepes', nev: nev, lepes: l });
   if (!szerkesztes()) render();
