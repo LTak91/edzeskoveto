@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.3.3';
+var APP_VERZIO = '0.4.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -18,7 +18,7 @@ var S = {
   sor: tolt('sor', []),
   hibak: tolt('hibak', []),
   pih: tolt('pih', null),
-  napi: tolt('napi', {}), ossz: tolt('ossz', null), bevNap: null,
+  napi: tolt('napi', {}), ossz: tolt('ossz', null), bevNap: null, terv: tolt('terv', null), tervNap: 0,
   nap: null, akt: null, szinkronban: false, frissitve: tolt('frissitve', null), wake: null
 };
 
@@ -67,6 +67,9 @@ function szinkron() {
     S.szinkronban = false;
     if (r && r.ok) {
       S.sor.shift();
+      if (r.terv && !S.sor.some(function (o) { return o.a === 'tervMentes' || o.a === 'katalogusUj'; })) {
+        r.terv._helyi = true; S.terv = r.terv; ment('terv', S.terv); betoltve.terv = Date.now();
+        if (/^#\/terv/.test(location.hash) && !szerkesztes()) render(); }
     } else {
       // a szerver elutasította (nem hálózati hiba): félretesszük, hogy ne akassza meg a sort
       S.hibak.unshift({ ido: Date.now(), op: op, hiba: (r && r.hiba) || 'ismeretlen' });
@@ -74,7 +77,7 @@ function szinkron() {
       S.sor.shift(); hibaUzenet('a szerver nem mentette (' + ((r && r.hiba) || 'ismeretlen') + ')');
     }
     ment('sor', S.sor);
-    if (S.sor.length) szinkron(); else { allapotJelzo(); var ba = $('#bev-allapot'); if (ba) ba.textContent = bevAllapot(S.napi[S.bevNap]); frissit(); }
+    if (S.sor.length) szinkron(); else { allapotJelzo(); var ba = $('#bev-allapot'); if (ba) ba.textContent = bevAllapot(S.napi[S.bevNap]); var ta = $('#terv-allapot'); if (ta && S.terv) ta.innerHTML = tervAllapot(); frissit(); }
   }).catch(function () {
     S.szinkronban = false; allapotJelzo();
     clearTimeout(ujraproba); ujraproba = setTimeout(szinkron, 20000);
@@ -428,6 +431,227 @@ function napiMezo(d, k, el) {
   setTimeout(function () { if (!szerkesztes()) render(); else { var s = $('#bev-allapot'); if (s) s.textContent = bevAllapot(n); } }, 0);
 }
 
+// ------------------------------------------------------------------ edzésterv szerkesztése (Terv lap)
+var HETNAP = ['H', 'K', 'Sze', 'Cs', 'P', 'Szo', 'V'];
+var tervIdozito = null;
+
+function tervBetolt(kenyszer) {
+  if (!S.cfg.key || tervBetolt.fut || (!kenyszer && Date.now() - (betoltve.terv || 0) < 60000)) return;
+  if (S.sor.some(function (o) { return o.a === 'tervMentes' || o.a === 'katalogusUj'; })) return;   // helyi módosítás vár
+  tervBetolt.fut = true; betoltve.terv = Date.now();
+  apiGet('terv').then(function (r) {
+    tervBetolt.fut = false;
+    if (r.ok) { S.terv = r.terv; ment('terv', S.terv); if (/^#\/terv/.test(location.hash) && !szerkesztes()) render(); }
+    else hibaUzenet(r.hiba);
+  }).catch(function () { tervBetolt.fut = false; });
+}
+
+function katalogusElem(nev) { return ((S.terv && S.terv.katalogus) || []).filter(function (k) { return k.nev === nev; })[0] || null; }
+function izomSzin(izom) {
+  var m = { 'Mell': '#8FC27A', 'Hát': '#7FB8F0', 'Váll': '#A99BE0', 'Hátsó váll': '#C9BFEA', 'Bicepsz': '#F0B37F', 'Tricepsz': '#E8CF6A',
+    'Láb': '#E89A9A', 'Comb': '#E89A9A', 'Farizom': '#F0A6C8', 'Has': '#7FD6C8', 'Vádli': '#B9C77F' };
+  return m[izom] || '#3A424C';
+}
+function tervSor(g) {
+  return (g.sorozat || '–') + ' × ' + (g.min || '–') + '–' + (g.max || '–') + ' · RPE ' + szam(g.rpe) +
+    (g.kezdo !== null && g.kezdo !== undefined && g.kezdo !== '' ? ' · ' + szam(g.kezdo) + ' kg' : '');
+}
+function tervAllapot() {
+  if (S.terv && S.terv._ures) return '<span class="hiba">Egy edzésnapon még nincs gyakorlat: addig nem mentődik.</span>';
+  if (S.sor.some(function (o) { return o.a === 'tervMentes' || o.a === 'katalogusUj'; })) return 'Mentve a telefonon, küldésre vár…';
+  return S.terv && S.terv._helyi ? 'Mentve ✓' : 'A módosítások automatikusan mentődnek.';
+}
+
+/** A teljes tervet sorba teszi (a még el nem küldött korábbi terv-mentést kicseréli). */
+function tervMent() {
+  clearTimeout(tervIdozito);
+  tervIdozito = setTimeout(function () {
+    var t = S.terv; t._helyi = true;
+    t._ures = t.napok.some(function (n) { return !n.gyakorlatok.length; });
+    ment('terv', t);
+    if (t._ures) { var a = $('#terv-allapot'); if (a) a.innerHTML = tervAllapot(); return; }
+    S.sor = S.sor.filter(function (o, i) { return o.a !== 'tervMentes' || (i === 0 && S.szinkronban); });
+    sorba({ a: 'tervMentes', napok: t.napok.map(function (n) { return { nev: n.nev, gyakorlatok: n.gyakorlatok.map(function (g) {
+      return { nev: g.nev, sorozat: g.sorozat, min: g.min, max: g.max, rpe: g.rpe, kezdo: g.kezdo, piheno: g.piheno, megj: g.megj }; }) }; }),
+      eltolas: tervEltolasKuld(t) });
+    var el = $('#terv-allapot'); if (el) el.innerHTML = tervAllapot();
+  }, 600);
+}
+
+function tervEltolasKuld(t) {
+  var e = (t.eltolas || []).slice(0, t.napok.length);
+  return e.length === t.napok.length && e.every(function (x, i) { return x >= 0 && x <= 6 && (!i || x > e[i - 1]); }) ? e : undefined;
+}
+
+function nezetTerv() {
+  tervBetolt();
+  var t = S.terv, h = fejlec('Edzésterv', 'A változás a következő hétváltástól érvényes');
+  if (!t) return h + '<div class="ures">Betöltés…</div>';
+  var ni = Math.min(S.tervNap || 0, t.napok.length - 1); if (ni < 0) ni = 0; S.tervNap = ni;
+  var uj = t.napok.length < t.korlat.napMax;
+  h += '<div class="napok" style="grid-template-columns:repeat(' + (t.napok.length + (uj ? 1 : 0)) + ',minmax(0,1fr))">' +
+    t.napok.map(function (n, i) {
+      var e = t.eltolas && t.eltolas[i] !== undefined ? HETNAP[t.eltolas[i]] : '';
+      return '<button aria-pressed="' + (i === ni) + '" onclick="S.tervNap=' + i + ';render()"><b>' + esc(n.nev.split(/\s*[–-]\s*/)[0]) + '</b><span>' + e + '</span></button>';
+    }).join('') + (uj ? '<button onclick="location.hash=\'#/terv/nap/uj\'"><b>+</b><span>új nap</span></button>' : '') + '</div>';
+  var n = t.napok[ni];
+  if (!n) return h + '<div class="ures">Nincs edzésnap.</div>';
+  h += '<div class="blokk" style="display:flex;align-items:center;gap:8px;margin-top:6px"><div style="flex:1;min-width:0"><b>' + esc(n.nev) + '</b>' +
+    '<div class="halv">' + (t.eltolas && t.eltolas[ni] !== undefined ? NAPNEV[(t.eltolas[ni] + 1) % 7] : '') + ' · ' + n.gyakorlatok.length + ' gyakorlat</div></div>' +
+    '<button class="chip" onclick="location.hash=\'#/terv/nap/' + ni + '\'">Nap beállítása</button></div>';
+  h += '<div class="lista">' + n.gyakorlatok.map(function (g, gi) {
+    var k = katalogusElem(g.nev) || {};
+    return '<div class="kartya" style="padding-right:6px"><span class="sav" style="background:' + izomSzin(k.izom) + '"></span>' +
+      '<button class="tor tiszta" onclick="location.hash=\'#/terv/g/' + ni + '/' + gi + '\'"><span class="nev">' + esc(g.nev) + '</span>' +
+      '<span class="cel">' + esc(tervSor(g)) + (k.izom ? ' · ' + esc(k.izom) : '') + '</span></button>' +
+      '<div class="sorrend"><button aria-label="Feljebb" ' + (gi ? '' : 'disabled ') + 'onclick="tervMozgat(' + ni + ',' + gi + ',-1)">' + ikon('M18 15l-6-6-6 6') + '</button>' +
+      '<button aria-label="Lejjebb" ' + (gi < n.gyakorlatok.length - 1 ? '' : 'disabled ') + 'onclick="tervMozgat(' + ni + ',' + gi + ',1)">' + ikon('M6 9l6 6 6-6') + '</button></div></div>';
+  }).join('') + '</div>';
+  h += '<div class="also"><button class="gomb masod" onclick="location.hash=\'#/terv/g/' + ni + '/uj\'">+ Gyakorlat hozzáadása</button>' +
+    '<div class="halv" id="terv-allapot" style="text-align:center">' + tervAllapot() + '</div></div>';
+  return h;
+}
+
+function tervMozgat(ni, gi, d) {
+  var l = S.terv.napok[ni].gyakorlatok, j = gi + d; if (j < 0 || j >= l.length) return;
+  var x = l[gi]; l[gi] = l[j]; l[j] = x; tervMent(); render();
+}
+
+// --- gyakorlat szerkesztése
+function nezetTervGyak(ni, gi) {
+  var t = S.terv; if (!t || !t.napok[ni]) { location.hash = '#/terv'; return ''; }
+  var n = t.napok[ni], uj = gi === 'uj';
+  if (uj && (!S.tervUj || S.tervUj.ni !== ni)) S.tervUj = { ni: ni, g: { nev: '', sorozat: 3, min: 8, max: 12, rpe: 8, kezdo: null, piheno: '', megj: '' } };
+  var g = uj ? S.tervUj.g : n.gyakorlatok[gi]; if (!g) { location.hash = '#/terv'; return ''; }
+  var K = t.korlat, cel = uj ? 'S.tervUj.g' : 'S.terv.napok[' + ni + '].gyakorlatok[' + gi + ']';
+  var h = fejlec(uj ? 'Új gyakorlat' : g.nev, n.nev, '#/terv');
+  var csop = {}; t.katalogus.forEach(function (k) { (csop[k.izom || 'Egyéb'] = csop[k.izom || 'Egyéb'] || []).push(k.nev); });
+  h += '<div class="blokk" style="margin-top:8px"><div class="mezo"><label for="t-nev">Gyakorlat</label><select id="t-nev" onchange="tervGyakValt(\'' + cel + '\',this.value,' + uj + ')">' +
+    '<option value="">– válassz –</option>' + Object.keys(csop).sort().map(function (iz) {
+      return '<optgroup label="' + esc(iz) + '">' + csop[iz].sort().map(function (x) { return '<option' + (x === g.nev ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</optgroup>';
+    }).join('') + '<option value="__uj">+ Új gyakorlat a katalógusba…</option></select></div>';
+  if (S.katUj) {
+    h += '<div class="doboz" style="margin-bottom:14px"><div class="mezo"><label for="k-nev">Új gyakorlat neve</label><input id="k-nev" value="' + esc(S.katUj.nev) + '" oninput="S.katUj.nev=this.value"></div>' +
+      '<div class="mezo"><label for="k-izom">Izomcsoport</label><select id="k-izom" onchange="S.katUj.izom=this.value">' +
+      t.izomcsoportok.map(function (x) { return '<option' + (x === S.katUj.izom ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="mezo"><label for="k-eszkoz">Eszköz</label><input id="k-eszkoz" value="' + esc(S.katUj.eszkoz) + '" placeholder="pl. Kábel, Gép, Rúd" oninput="S.katUj.eszkoz=this.value"></div>' +
+      '<div class="mezo"><label for="k-lepes">Súlylépcső (kg)</label><input id="k-lepes" inputmode="decimal" value="' + esc(szam(S.katUj.lepes)) + '" oninput="S.katUj.lepes=this.value"></div>' +
+      '<button class="gomb halk" onclick="katalogusFelvesz(\'' + cel + '\')">Felvétel a katalógusba</button></div>';
+  }
+  h += '<div class="leptetok">' + tLep('Sorozat', cel, 'sorozat', g.sorozat, 1, K.sorozatMin, K.sorozatMax) + tLep('Cél RPE', cel, 'rpe', g.rpe, 0.5, K.rpeMin, K.rpeMax) +
+    tLep('Ism. min', cel, 'min', g.min, 1, K.ismMin, K.ismMax) + tLep('Ism. max', cel, 'max', g.max, 1, K.ismMin, K.ismMax) + '</div>';
+  h += '<div class="mezo" style="margin-top:14px"><label for="t-kezdo">Kezdősúly (kg) – üresen hagyva az előzményekből számol</label>' +
+    '<input id="t-kezdo" inputmode="decimal" value="' + esc(szam(g.kezdo)) + '" placeholder="–" onchange="tervMezo(\'' + cel + '\',\'kezdo\',this.value,' + uj + ')"></div>' +
+    '<div class="mezo"><label for="t-piheno">Pihenő</label><input id="t-piheno" value="' + esc(g.piheno) + '" placeholder="pl. 2–3 perc" onchange="tervMezo(\'' + cel + '\',\'piheno\',this.value,' + uj + ')"></div>' +
+    '<div class="mezo"><label for="t-megj">Megjegyzés</label><input id="t-megj" value="' + esc(g.megj) + '" placeholder="pl. szuperszett" onchange="tervMezo(\'' + cel + '\',\'megj\',this.value,' + uj + ')"></div></div>';
+  h += '<div class="also">' + (uj ? '<button class="gomb" ' + (g.nev ? '' : 'disabled ') + 'onclick="tervUjHozzaad()">Hozzáadás a naphoz</button>'
+      : '<button class="gomb" onclick="location.hash=\'#/terv\'">Kész</button><button class="gomb halk" onclick="tervGyakTorol(' + ni + ',' + gi + ')">Gyakorlat törlése a tervből</button>') +
+    (uj ? '' : '<div class="halv" id="terv-allapot" style="text-align:center">' + tervAllapot() + '</div>') + '</div>';
+  return h;
+}
+function tLep(fel, cel, k, v, lep, min, max) {
+  return '<div class="lepteto"><label>' + fel + '</label><div>' +
+    '<button aria-label="' + fel + ' csökkentése" onclick="tervLep(\'' + cel + '\',\'' + k + '\',' + (-lep) + ',' + min + ',' + max + ')">−</button>' +
+    '<input class="num" readonly value="' + esc(szam(v)) + '" aria-label="' + fel + '">' +
+    '<button aria-label="' + fel + ' növelése" onclick="tervLep(\'' + cel + '\',\'' + k + '\',' + lep + ',' + min + ',' + max + ')">+</button></div></div>';
+}
+function celObj(cel) { return Function('return ' + cel)(); }   // csak a saját, belső útvonal-kifejezéseinkre
+function tervLep(cel, k, d, min, max) {
+  var g = celObj(cel), v = Math.min(max, Math.max(min, Math.round(((Number(g[k]) || 0) + d) * 2) / 2));
+  g[k] = v;
+  if (k === 'min' && g.max < v) g.max = v;
+  if (k === 'max' && g.min > v) g.min = v;
+  if (cel.indexOf('S.terv.') === 0) tervMent();
+  render();
+}
+function tervMezo(cel, k, v, uj) {
+  var g = celObj(cel);
+  if (k === 'kezdo') { var t = String(v).replace(/\s/g, '').replace(',', '.'); v = t === '' ? null : Number(t); if (v !== null && isNaN(v)) { hibaUzenet('nem szám: ' + t); return; } }
+  else v = String(v).trim();
+  if (g[k] === v) return;
+  g[k] = v; if (!uj) tervMent();
+}
+function tervGyakValt(cel, v, uj) {
+  if (v === '__uj') { S.katUj = { nev: '', izom: S.terv.izomcsoportok[0] || '', eszkoz: '', lepes: 2.5 }; render(); return; }
+  S.katUj = null; celObj(cel).nev = v; if (!uj) tervMent(); render();
+}
+function katalogusFelvesz(cel) {
+  var k = S.katUj, nev = String(k.nev || '').trim(); if (!nev) { hibaUzenet('add meg a gyakorlat nevét'); return; }
+  var lepes = Number(String(k.lepes).replace(',', '.')) || 2.5;
+  if (!katalogusElem(nev)) S.terv.katalogus.push({ nev: nev, izom: k.izom, eszkoz: k.eszkoz, lepes: lepes });
+  sorba({ a: 'katalogusUj', nev: nev, izom: k.izom, eszkoz: k.eszkoz, lepes: lepes });
+  S.katUj = null; celObj(cel).nev = nev; if (cel.indexOf('S.terv.') === 0) tervMent(); ment('terv', S.terv); render();
+}
+function tervUjHozzaad() {
+  var u = S.tervUj; if (!u || !u.g.nev) return;
+  S.terv.napok[u.ni].gyakorlatok.push(u.g); S.tervUj = null; S.katUj = null; tervMent(); location.hash = '#/terv';
+}
+function tervGyakTorol(ni, gi) {
+  var n = S.terv.napok[ni];
+  if (!confirm('Törlöd a(z) „' + n.gyakorlatok[gi].nev + '” gyakorlatot a(z) ' + n.nev + ' napból? (Az előzmények a Naplóban megmaradnak.)')) return;
+  n.gyakorlatok.splice(gi, 1); tervMent(); location.hash = '#/terv';
+}
+
+// --- edzésnap beállítása (név, hét napja), új nap, törlés
+function nezetTervNap(ni) {
+  var t = S.terv; if (!t) { location.hash = '#/terv'; return ''; }
+  var uj = ni === 'uj';
+  if (uj && !S.napUj) S.napUj = { nev: '', nap: tervSzabadNap(t.napok.length) };
+  var n = uj ? null : t.napok[ni]; if (!uj && !n) { location.hash = '#/terv'; return ''; }
+  var nev = uj ? S.napUj.nev : n.nev, akt = uj ? S.napUj.nap : (t.eltolas || [])[ni];
+  var h = fejlec(uj ? 'Új edzésnap' : 'Nap beállítása', uj ? '' : n.nev, '#/terv');
+  h += '<div class="blokk" style="margin-top:8px"><div class="mezo"><label for="d-nev">Név</label><input id="d-nev" value="' + esc(nev) + '" placeholder="pl. E – Láb (volumen)" ' +
+    (uj ? 'oninput="S.napUj.nev=this.value"' : 'onchange="tervNapNev(' + ni + ',this.value)"') + '></div>' +
+    (uj ? '' : '<div class="halv" style="margin:-6px 0 14px">Átnevezéskor a korábbi hetek összevetése a régi névvel marad a Naplóban.</div>') +
+    '<div class="cimke">A hét melyik napján</div><div class="szeg" style="grid-template-columns:repeat(7,minmax(0,1fr))">' +
+    HETNAP.map(function (x, i) {
+      var foglalt = (t.eltolas || []).some(function (e, j) { return e === i && (uj || j !== ni) && j < t.napok.length; });
+      return '<button aria-pressed="' + (akt === i) + '" ' + (foglalt ? 'disabled ' : '') + 'onclick="tervNapHet(\'' + ni + '\',' + i + ')">' + x + '</button>';
+    }).join('') + '</div></div>';
+  h += '<div class="also">' + (uj ? '<button class="gomb" onclick="tervUjNap()">Létrehozás</button>'
+      : '<button class="gomb" onclick="location.hash=\'#/terv\'">Kész</button>' +
+        (t.napok.length > 1 ? '<button class="gomb halk" onclick="tervNapTorol(' + ni + ')">Edzésnap törlése</button>' : '') +
+        '<div class="halv" id="terv-allapot" style="text-align:center">' + tervAllapot() + '</div>') + '</div>';
+  return h;
+}
+function tervSzabadNap(db) {   // javaslat: a legutolsó edzésnap utáni második nap (pihenőnappal), különben az első szabad
+  var f = (S.terv.eltolas || []).slice(0, db), m = Math.max.apply(null, f.concat([-2])), i;
+  for (i = m + 2; i < 7; i++) if (f.indexOf(i) < 0) return i;
+  for (i = m + 1; i < 7; i++) if (f.indexOf(i) < 0) return i;
+  for (i = 0; i < 7; i++) if (f.indexOf(i) < 0) return i;
+  return 6;
+}
+/** A napok sorrendje a hét napjai szerint (a táblázat A,B,C,D… sorrendben rendeli a napokat a NAP_ELTOLAS értékeihez). */
+function tervRendez() {
+  var t = S.terv, p = t.napok.map(function (n, i) { return { n: n, e: t.eltolas[i] }; });
+  p.sort(function (a, b) { return a.e - b.e; });
+  t.napok = p.map(function (x) { return x.n; }); t.eltolas = p.map(function (x) { return x.e; });
+}
+function tervNapHet(ni, i) {
+  if (ni === 'uj') { S.napUj.nap = i; render(); return; }
+  ni = Number(ni); var t = S.terv, n = t.napok[ni]; t.eltolas = (t.eltolas || []).slice(0, t.napok.length); t.eltolas[ni] = i;
+  tervRendez(); S.tervNap = t.napok.indexOf(n); tervMent(); location.hash = '#/terv/nap/' + S.tervNap;
+}
+function tervNapNev(ni, v) {
+  v = String(v).trim(); var t = S.terv;
+  if (!v) { hibaUzenet('a név nem lehet üres'); return; }
+  if (t.napok.some(function (n, i) { return i !== ni && n.nev === v; })) { hibaUzenet('már van ilyen nevű nap'); return; }
+  t.napok[ni].nev = v; tervMent();
+}
+function tervUjNap() {
+  var t = S.terv, u = S.napUj, nev = String(u.nev || '').trim();
+  if (!nev) { hibaUzenet('add meg a nap nevét'); return; }
+  if (t.napok.some(function (n) { return n.nev === nev; })) { hibaUzenet('már van ilyen nevű nap'); return; }
+  var n = { nev: nev, gyakorlatok: [] };
+  t.eltolas = (t.eltolas || []).slice(0, t.napok.length); t.napok.push(n); t.eltolas.push(u.nap);
+  tervRendez(); S.tervNap = t.napok.indexOf(n); S.napUj = null; tervMent(); location.hash = '#/terv/g/' + S.tervNap + '/uj';
+}
+function tervNapTorol(ni) {
+  var t = S.terv; if (!confirm('Törlöd a(z) „' + t.napok[ni].nev + '” edzésnapot a tervből? (Az előzmények a Naplóban megmaradnak.)')) return;
+  t.napok.splice(ni, 1); t.eltolas = (t.eltolas || []).slice(0, t.napok.length + 1); t.eltolas.splice(ni, 1);
+  S.tervNap = 0; tervMent(); location.hash = '#/terv';
+}
+
 // ------------------------------------------------------------------ M3: haladás (heti összegzés)
 function osszBetolt() {
   if (!S.cfg.key || osszBetolt.fut || Date.now() - (betoltve.ossz || 0) < 60000) return;
@@ -480,6 +704,8 @@ function render() {
   else if (r[0] === 'beallitas') h = nezetBeallitas();
   else if (r[0] === 'bevitel') h = nezetBevitel();
   else if (r[0] === 'haladas') h = nezetHaladas();
+  else if (r[0] === 'terv') h = r[1] === 'g' ? nezetTervGyak(Number(r[2]), r[3] === 'uj' ? 'uj' : Number(r[3]))
+    : r[1] === 'nap' ? nezetTervNap(r[2] === 'uj' ? 'uj' : Number(r[2])) : nezetTerv();
   else h = nezetNap();
   var gorg = window.scrollY, ugyanaz = render.utolso === location.hash;
   $('#app').innerHTML = h; render.utolso = location.hash;
@@ -496,7 +722,8 @@ function ebrenTart(kell) {
   if (!kell && S.wake) { S.wake.release(); S.wake = null; }
 }
 
-window.addEventListener('hashchange', function () { if (!/^#\/gy\//.test(location.hash)) S.akt = null; render(); });
+window.addEventListener('hashchange', function () { if (!/^#\/gy\//.test(location.hash)) S.akt = null;
+  if (!/^#\/terv\/g\//.test(location.hash)) { S.katUj = null; S.tervUj = null; } if (!/^#\/terv\/nap\/uj/.test(location.hash)) S.napUj = null; render(); });
 window.addEventListener('online', function () { szinkron(); });
 window.addEventListener('offline', allapotJelzo);
 var nyitottNap = ma();

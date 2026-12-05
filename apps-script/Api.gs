@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.4 (2026-12-01) – fajtaDatum: melyik edzést melyik napon rögzítetted a napi bevitelben
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.5 (2026-12-05) – edzésterv szerkesztése az appból (Terv + Katalógus lap)
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '1.4';
+var API_VERZIO = '1.5';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -65,6 +65,9 @@ function feldolgoz_(d) {
       case 'nehezseg': return irasZarral_(ss, d, irNehezseg_);
       case 'allapot': return irasZarral_(ss, d, irAllapot_);
       case 'napi': return irasZarral_(ss, d, irNapi_);
+      case 'terv': return { ok: true, terv: tervJson_(ss) };
+      case 'tervMentes': var tm = irasZarral_(ss, d, irTerv_); if (tm.ok) tm.terv = tervJson_(ss); return tm;
+      case 'katalogusUj': var ku = irasZarral_(ss, d, irKatalogus_); if (ku.ok) ku.terv = tervJson_(ss); return ku;
       case 'kovetkezoHet':
         if (d.uuid && marVolt_(ss, d.uuid)) return { ok: true, ismetelt: true, het: hetJson_(ss) };
         kovetkezoHet();
@@ -385,3 +388,82 @@ function utolsoSuly_(ss) {
 }
 
 function veletlen_(l) { return l[Math.floor(Math.random() * l.length)]; }
+
+// ---------------------------------------------------------------- edzésterv szerkesztése (v1.5)
+// Terv lap: A Edzésnap, B Sorrend, C Gyakorlat, D Sorozat, E Ism. min, F Ism. max, G Cél RPE, H Kezdősúly, I Pihenő, J Megjegyzés.
+// A változás a következő hétváltáskor kerül az Edzés lapra (a futó hét nem változik).
+
+var TERV_KORLAT = { napMax: 4, sorozatMax: 4, sorozatMin: 1, ismMin: 1, ismMax: 30, rpeMin: 5, rpeMax: 10 };
+
+function tervJson_(ss) {
+  var sh = ss.getSheetByName(LAP.TERV), n = sh.getLastRow(), napok = [], idx = {};
+  if (n >= 2) sh.getRange(2, 1, n - 1, 10).getValues().forEach(function (r) {
+    if (!r[0] || !r[2]) return;
+    var nap = String(r[0]);
+    if (!(nap in idx)) { idx[nap] = napok.length; napok.push({ nev: nap, gyakorlatok: [] }); }
+    napok[idx[nap]].gyakorlatok.push({ nev: String(r[2]), sorozat: szamV_(r[3]), min: szamV_(r[4]), max: szamV_(r[5]),
+      rpe: szamV_(r[6]), kezdo: szamV_(r[7]), piheno: String(r[8] || ''), megj: String(r[9] || ''), sorrend: szamV_(r[1]) });
+  });
+  napok.forEach(function (x) { x.gyakorlatok.sort(function (a, b) { return (a.sorrend || 99) - (b.sorrend || 99); }); });
+  var k = ss.getSheetByName(LAP.KATALOGUS), kat = [];
+  if (k.getLastRow() >= 2) k.getRange(2, 1, k.getLastRow() - 1, 4).getValues().forEach(function (r) {
+    if (r[0]) kat.push({ nev: String(r[0]), izom: String(r[1] || ''), eszkoz: String(r[2] || ''), lepes: szamV_(r[3]) || 2.5 });
+  });
+  var elt = String(beallitas_('NAP_ELTOLAS') || '0,1,3,4').split(/[,; ]+/).map(Number).filter(function (x) { return !isNaN(x); });
+  return { napok: napok, eltolas: elt, katalogus: kat, izomcsoportok: Object.keys(IZOM_SZINEK), korlat: TERV_KORLAT };
+}
+
+/** A teljes tervet felülírja (napok → gyakorlatok sorrendben). Előtte az előző állapotot elmenti a rejtett „TervElőzmény” lapra. */
+function irTerv_(ss, d) {
+  var K = TERV_KORLAT, napok = d.napok;
+  if (!napok || !napok.length) throw new Error('üres terv');
+  if (napok.length > K.napMax) throw new Error('legfeljebb ' + K.napMax + ' edzésnap lehet');
+  var kat = {}, k = ss.getSheetByName(LAP.KATALOGUS);
+  k.getRange(2, 1, Math.max(k.getLastRow() - 1, 1), 1).getValues().forEach(function (r) { if (r[0]) kat[r[0]] = 1; });
+  var sorok = [], nevek = {};
+  napok.forEach(function (nap) {
+    var nn = String(nap.nev || '').trim();
+    if (!nn) throw new Error('névtelen edzésnap');
+    if (nevek[nn]) throw new Error('ismétlődő edzésnap: ' + nn);
+    nevek[nn] = 1;
+    if (!nap.gyakorlatok || !nap.gyakorlatok.length) throw new Error(nn + ': nincs gyakorlat');
+    nap.gyakorlatok.forEach(function (g, i) {
+      if (!kat[g.nev]) throw new Error('nincs a katalógusban: ' + g.nev);
+      var sz = Math.round(Number(g.sorozat)), mi = Math.round(Number(g.min)), ma = Math.round(Number(g.max)), rpe = Number(g.rpe);
+      if (!(sz >= K.sorozatMin && sz <= K.sorozatMax)) throw new Error(g.nev + ': sorozat ' + K.sorozatMin + '–' + K.sorozatMax);
+      if (!(mi >= K.ismMin && ma <= K.ismMax && mi <= ma)) throw new Error(g.nev + ': hibás ismétlés-tartomány');
+      if (!(rpe >= K.rpeMin && rpe <= K.rpeMax)) throw new Error(g.nev + ': RPE ' + K.rpeMin + '–' + K.rpeMax);
+      var kz = g.kezdo === null || g.kezdo === undefined || g.kezdo === '' ? '' : Number(g.kezdo);
+      sorok.push([nn, i + 1, g.nev, sz, mi, ma, rpe, kz, String(g.piheno || ''), String(g.megj || '')]);
+    });
+  });
+  if (d.eltolas) {                                 // melyik héten melyik napon (0 = hétfő), edzésnapok sorrendjében
+    var el = d.eltolas.slice(0, napok.length).map(Number);
+    if (el.length !== napok.length || el.some(function (x, i) { return !(x >= 0 && x <= 6) || (i && x <= el[i - 1]); }))
+      throw new Error('a hét napjai növekvő sorrendben, edzésnaponként egy-egy');
+    var nr = ss.getRangeByName('NAP_ELTOLAS'); if (nr) nr.setNumberFormat('@').setValue(el.join(','));
+  }
+  var sh = ss.getSheetByName(LAP.TERV), regiN = Math.max(sh.getLastRow() - 1, 0);
+  if (regiN) {
+    var e = ss.getSheetByName('TervElőzmény');
+    if (!e) { e = ss.insertSheet('TervElőzmény'); e.getRange(1, 1, 1, 2).setValues([['időpont', 'terv (JSON)']]); e.hideSheet(); }
+    e.appendRow([new Date(), JSON.stringify(sh.getRange(2, 1, regiN, 10).getValues())]);
+  }
+  var hossz = Math.max(regiN, sorok.length), ki = sorok.slice();
+  while (ki.length < hossz) ki.push(['', '', '', '', '', '', '', '', '', '']);
+  sh.getRange(2, 1, hossz, 10).setValues(ki);
+  return { napok: napok.length, gyakorlatok: sorok.length };
+}
+
+/** Új gyakorlat a Katalógusba (név, izomcsoport, eszköz, súlylépcső). */
+function irKatalogus_(ss, d) {
+  var nev = String(d.nev || '').trim();
+  if (!nev) throw new Error('hiányzó gyakorlatnév');
+  var k = ss.getSheetByName(LAP.KATALOGUS), n = k.getLastRow();
+  var van = n >= 2 && k.getRange(2, 1, n - 1, 1).getValues().some(function (r) { return String(r[0]).toLowerCase() === nev.toLowerCase(); });
+  if (van) return { mar: true };
+  var izom = String(d.izom || ''), szin = IZOM_SZINEK[izom] || '';
+  k.getRange(n + 1, 1, 1, 5).setValues([[nev, izom, String(d.eszkoz || ''), Number(d.lepes) || 2.5, szin]]);
+  if (szin) k.getRange(n + 1, 5).setBackground(szin);
+  return { sor: n + 1 };
+}

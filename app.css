@@ -122,7 +122,7 @@ button { cursor: pointer; }
 /* alsó menü */
 .nav { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--nav-h) + var(--also-biztonsag));
   padding: 6px 8px var(--also-biztonsag); background: #12161A; border-top: 1px solid var(--line);
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); z-index: 10; }
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); z-index: 10; }
 .nav a { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #8A939B; text-decoration: none;
   font-size: 11px; }
 .nav a.akt { color: var(--ac); font-weight: 600; }
@@ -151,3 +151,14 @@ body.pihen { padding-bottom: calc(var(--nav-h) + var(--also-biztonsag) + 84px); 
 .oszlopok > div { display: flex; flex-direction: column; align-items: center; gap: 4px; justify-content: flex-end; height: 100%; font-size: 11px; }
 .oszlopok i { display: block; width: 100%; border-radius: 8px; background: var(--s2); }
 .oszlopok i.ak { background: var(--ac); } .oszlopok .ac { color: var(--ac); font-weight: 700; }
+
+/* edzésterv */
+.tiszta { background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; }
+.sorrend { display: flex; flex-direction: column; gap: 2px; flex: none; }
+.sorrend button { width: 40px; height: 32px; border: 0; border-radius: 10px; background: var(--s2); color: var(--tx);
+  display: flex; align-items: center; justify-content: center; }
+.sorrend button:disabled { opacity: 0.25; }
+.sorrend svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mezo select { min-height: 48px; border-radius: 14px; border: 1px solid var(--s2); background: var(--s1); padding: 0 12px; font-size: 15px; color: var(--tx); }
+.szeg button:disabled { opacity: 0.3; }
+button.chip { border: 0; }
