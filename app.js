@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.7.0';
+var APP_VERZIO = '0.7.1';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -468,7 +468,7 @@ function nezetBevitel() {
     '<div class="chipek" style="flex-direction:column;align-items:flex-end">' +
     (n.suly !== null && n.suly !== undefined ? dSuly(n.suly, elozo === null ? null : Math.round(elozo * 10) / 10).replace(/ ([\d,.]+)<\/span>$/, ' a múlt heti átlaghoz</span>') +
       (ehet.length > 1 ? dSuly(n.suly, ehet[0][1]).replace(/ ([\d,.]+)<\/span>$/, ' a hét eleje óta</span>') : '') : '') + '</div></div>';
-  h += '<div class="doboz2"><div class="gyuru" style="background:conic-gradient(var(--ac) 0 ' + szaz(kcal, celKcal) + '%, var(--s2) 0 100%)"><div><b class="num">' + (kcal === null ? '–' : kcal) + '</b><span>/ ' + (celKcal || '–') + ' kcal</span></div></div>' +
+  h += '<div class="doboz2"><div class="gyuru" style="background:conic-gradient(var(--ac) 0 ' + szaz(kcal, celKcal) + '%, var(--s2) 0 100%)"><div><b class="num">' + (kcal === null ? '–' : kcal) + '</b><span>/ ' + kcalKerek(celKcal) + ' kcal</span></div></div>' +
     '<div style="flex:1;display:flex;flex-direction:column;gap:8px">' +
     mezo('n-ch', 'Szénhidrát', n.ch, 'numeric', 'g', c.ch, '#F0B37F') + mezo('n-feh', 'Fehérje', n.feh, 'numeric', 'g', c.feh, '#7FB8F0') +
     mezo('n-zsir', 'Zsír', n.zsir, 'numeric', 'g', c.zsir, '#D7A6F0') + '</div></div>';
@@ -881,6 +881,7 @@ function fejlPont(i) { S.fejlPont = i; render(); }
 
 
 // ------------------------------------------------------------------ E1: heti kalóriajavaslat és makrócél
+function kcalKerek(x) { var n = Number(x); return x === null || x === undefined || x === '' || isNaN(n) || !n ? '–' : String(Math.round(n)); }
 function celKcalSzamit(c, t) { t = t || { ch: 4.1, feh: 4.1, zsir: 9.1 }; return Math.round((c.ch || 0) * t.ch + (c.feh || 0) * t.feh + (c.zsir || 0) * t.zsir); }
 function kaloriaBlokk(o) {
   var k = o.kaloria, c = o.cel, t = o.tenyezok;
@@ -944,7 +945,7 @@ function nezetHaladas() {
   var vm = o.volumen || {}, vsz = vm.elozo ? Math.round((vm.most / vm.elozo - 1) * 100) : null;
   h += '<div class="csempek">' +
     '<div class="csempe"><span class="halv">Testsúly átlag</span><b class="num">' + (most.suly === null || most.suly === undefined ? '–' : szam(most.suly) + ' kg') + '</b>' + kul(most.suly, elozo.suly, ' kg', true) + '</div>' +
-    '<div class="csempe"><span class="halv">Kalória átlag</span><b class="num">' + (most.kcal ? Math.round(most.kcal) : '–') + '</b><span class="halv">cél ' + (o.celKcal || '–') + ' kcal</span></div>' +
+    '<div class="csempe"><span class="halv">Kalória átlag</span><b class="num">' + (most.kcal ? Math.round(most.kcal) : '–') + '</b><span class="halv">cél ' + kcalKerek((o.cel && o.cel.kcal) || o.celKcal) + ' kcal</span></div>' +
     '<div class="csempe"><span class="halv">Edzések</span><b class="num">' + o.edzesKesz + ' / ' + o.edzesOssz + '</b><span class="halv">ezen a héten</span></div>' +
     '<div class="csempe"><span class="halv">Volumen (kg × ism.)</span><b class="num">' + (vm.most ? vm.most.toLocaleString('hu-HU') : '–') + '</b>' +
       (vsz === null ? '<span class="halv">előző hét: –</span>' : '<span class="chip ' + (vsz >= 0 ? 'up' : 'dn') + '">' + (vsz >= 0 ? '▲ ' : '▼ ') + Math.abs(vsz) + '% az előző héthez</span>') + '</div></div>';

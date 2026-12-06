@@ -369,7 +369,7 @@ function osszegzesJson_(ss) {
   var cel = null; try { cel = hetCelOlvas_(ss, het.het); } catch (e) { cel = null; }
   return { het: het.het, fejlec: het.fejlec, edzesKesz: kesz, edzesOssz: het.napok.length, trend: trend, kaloria: kaloria, cel: cel,
     tenyezok: { ch: beallitas_('F_CH') || 4.1, feh: beallitas_('F_FEH') || 4.1, zsir: beallitas_('F_ZSIR') || 9.1 },
-    volumen: { most: Math.round(most), elozo: Math.round(elozo) }, celKcal: beallitas_('CEL_KCAL'),
+    volumen: { most: Math.round(most), elozo: Math.round(elozo) }, celKcal: Math.round(Number(beallitas_('CEL_KCAL')) || 0),
     valtozasok: valtozas, napiOsszesitok: het.napok.map(function (x) { return { cim: x.cim, o: x.osszesito }; }) };
 }
 
