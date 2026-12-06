@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.8.0';
+var APP_VERZIO = '0.9.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -232,11 +232,52 @@ function aktivKartya(g, s, si) {
     '<span class="num">cél: ' + szam(s.cel.suly) + ' kg × ' + szam(s.cel.ism) + ' · RPE ' + szam(s.cel.rpe) + '</span></div>' +
     '<div class="leptetok">' +
     lepteto('Súly (kg) · ±' + szam(gyLepes(g)), 'suly', S.akt.suly, gyLepes(g)) + lepteto('Ismétlés', 'ism', S.akt.ism, 1) + '</div>' +
+    tarcsaPanel(g) +
     '<div><div class="cimke" style="margin-top:0">RPE – mennyire volt nehéz? (10 = nem ment volna több)</div>' +
     '<div class="szeg rpek">' + RPE_LISTA.map(function (r) {
       return '<button aria-pressed="' + (Number(S.akt.rpe) === r) + '" onclick="S.akt.rpe=' + r + ';render()">' + szam(r) + '</button>';
     }).join('') + '</div></div></div>';
 }
+
+
+// ------------------------------------------------------------------ E4: tárcsakalkulátor (a telefonon tárolt beállításokkal)
+var TARCSA_OSSZES = [25, 20, 15, 10, 5, 2.5, 1.25, 0.5];
+var TARCSA_SZIN = { 25: '#D9534F', 20: '#4A7FD4', 15: '#E8C14A', 10: '#5BAE6A', 5: '#E6E8EA', 2.5: '#C0504D', 1.25: '#A9B0B6', 0.5: '#7D858C' };
+function tarcsaCfg() { return S.tarcsa || (S.tarcsa = tolt('tarcsa', { rud: 20, tarcsak: [25, 20, 15, 10, 5, 2.5, 1.25], gyRud: {} })); }
+function tarcsaSzamit(suly, rud, tarcsak) {
+  var oldal = (suly - rud) / 2, l = [], t = tarcsak.slice().sort(function (a, b) { return b - a; });
+  if (oldal < 0) return { hiba: 'kisebb, mint a rúd (' + szam(rud) + ' kg)' };
+  var mar = Math.round(oldal * 100) / 100;
+  t.forEach(function (x) { while (mar + 1e-9 >= x) { l.push(x); mar = Math.round((mar - x) * 100) / 100; } });
+  return { oldal: l, maradek: mar, kirakott: rud + 2 * l.reduce(function (a, x) { return a + x; }, 0) };
+}
+function tarcsaPanel(g) {
+  var c = tarcsaCfg(), rud = c.gyRud[g.nev] !== undefined ? c.gyRud[g.nev] : c.rud;
+  if (!S.tarcsaNyit) return '<button class="chip" style="align-self:flex-start;margin-top:-4px" onclick="S.tarcsaNyit=true;render()">Tárcsák ›</button>';
+  var suly = Number(S.akt.suly) || 0, e = tarcsaSzamit(suly, rud, c.tarcsak);
+  var h = '<div class="doboz2" style="flex-direction:column;align-items:stretch;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center">' +
+    '<b>Tárcsák oldalanként</b><button class="chip" onclick="S.tarcsaNyit=false;render()">bezár</button></div>' +
+    '<div class="szeg" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + [20, 15, 10, 0].map(function (x) {
+      return '<button aria-pressed="' + (rud === x) + '" onclick="tarcsaRud(\'' + esc(g.nev).replace(/&#39;/g, '') + '\',' + x + ')">' + (x ? 'rúd ' + x : 'nincs rúd') + '</button>'; }).join('') + '</div>';
+  if (e.hiba) return h + '<div class="halv">' + szam(suly) + ' kg ' + e.hiba + '</div></div>';
+  h += '<div class="tarcsasor"><i class="rudveg"></i>' + e.oldal.map(function (x) {
+      return '<i style="height:' + (22 + Math.min(x, 25) * 2.6) + 'px;background:' + (TARCSA_SZIN[x] || '#999') + '" title="' + szam(x) + ' kg"></i>'; }).join('') + '<i class="rudvege"></i></div>' +
+    '<div class="num" style="text-align:center;font-size:16px"><b>' + (e.oldal.length ? e.oldal.map(szam).join(' + ') : 'csak a rúd') + '</b>' +
+    (e.oldal.length ? ' <span class="halv">kg / oldal</span>' : '') + '</div>';
+  if (e.maradek > 0) h += '<div class="halv" style="text-align:center"><span class="hiba">Pontosan nem rakható ki</span> – legközelebbi: ' + szam(e.kirakott) + ' kg (hiányzik ' + szam(e.maradek * 2) + ' kg)</div>';
+  return h + '</div>';
+}
+function tarcsaRud(nev, x) { var c = tarcsaCfg(); c.gyRud[nev] = x; ment('tarcsa', c); render(); }
+function tarcsaBeallitas() {
+  var c = tarcsaCfg();
+  return '<div class="blokk"><div class="cimke">Tárcsakalkulátor – ezen a telefonon</div><div class="doboz">' +
+    '<div class="mezo"><label for="t-rud">Alap rúdsúly (kg)</label><input id="t-rud" class="num" inputmode="decimal" value="' + szam(c.rud) + '" onchange="tarcsaRudAlap(this.value)"></div>' +
+    '<div class="cimke" style="margin-top:4px">Elérhető tárcsák (párban)</div><div class="szeg" style="grid-template-columns:repeat(4,minmax(0,1fr))">' +
+    TARCSA_OSSZES.map(function (x) { return '<button aria-pressed="' + (c.tarcsak.indexOf(x) >= 0) + '" onclick="tarcsaValt(' + x + ')">' + szam(x) + '</button>'; }).join('') + '</div>' +
+    '<div class="halv" style="margin-top:6px">Edzés közben a súlyléptető alatt a „Tárcsák” gomb mutatja a kirakást; a rudat gyakorlatonként megjegyzi.</div></div></div>';
+}
+function tarcsaRudAlap(v) { var n = Number(String(v).replace(',', '.')); if (isNaN(n) || n < 0) { hibaUzenet('nem szám: ' + v); return; } var c = tarcsaCfg(); c.rud = n; ment('tarcsa', c); }
+function tarcsaValt(x) { var c = tarcsaCfg(), i = c.tarcsak.indexOf(x); if (i >= 0) c.tarcsak.splice(i, 1); else c.tarcsak.push(x); ment('tarcsa', c); render(); }
 
 function lepteto(fel, k, v, lep) {
   return '<div class="lepteto"><label for="l-' + k + '">' + fel + '</label><div>' +
@@ -245,7 +286,7 @@ function lepteto(fel, k, v, lep) {
     '<button aria-label="' + fel + ' növelése" onclick="lep(\'' + k + '\',' + lep + ')">+</button></div></div>';
 }
 function lep(k, d) { var v = Number(S.akt[k]) || 0; S.akt[k] = Math.max(0, Math.round((v + d) * 100) / 100); render(); }
-function beir(k, v) { var n = Number(String(v).replace(',', '.')); if (!isNaN(n)) S.akt[k] = n; }
+function beir(k, v) { var n = Number(String(v).replace(',', '.')); if (!isNaN(n)) S.akt[k] = n; if (k === 'suly' && S.tarcsaNyit) setTimeout(function () { if (!szerkesztes()) render(); }, 0); }
 
 // ------------------------------------------------------------------ műveletek
 function sorozatKesz() {
@@ -317,7 +358,7 @@ function nezetBeallitas() {
     '<div class="also" style="padding-left:0;padding-right:0"><button class="gomb halk" onclick="szinkron();frissit(true)">Szinkron és frissítés most</button>' +
     (S.hibak.length ? '<button class="gomb halk" onclick="S.hibak=[];ment(\'hibak\',[]);render()">Hibalista törlése</button>' : '') +
     '</div></div>';
-  h += programBeallitasok() + hetMuveletek();
+  h += programBeallitasok() + tarcsaBeallitas() + hetMuveletek();
   return h;
 }
 function beallitasMent() {
@@ -382,16 +423,19 @@ function hetMuveletek() {
     '<div class="halv">A Terv és a beállítások mostani állapotával újraépíti a hetet. A már beírt eredmények, nehézség és állapot megmaradnak (kivéve a tervből törölt gyakorlatokét).</div>' +
     '<button class="gomb halk" onclick="hetMuvelet(\'visszavonas\')">Utolsó hétváltás visszavonása</button>' +
     '<div class="halv">Visszaállítja az előző hetet a lezárás előtti állapotra; a Naplóból és az értékelésből törli a lezáráskor beírt sorokat.</div>' +
+    '<button class="gomb halk" onclick="hetMuvelet(\'negyedevLap\')">Következő negyedév napi lapja most</button>' +
+    '<div class="halv">Hétváltáskor magától elkészül, ha 2 héten belül új negyedév kezdődik; ezzel előre is létrehozhatod.</div>' +
     '<div id="m-ered" class="doboz" hidden></div></div></div>';
 }
 function hetMuvelet(a) {
   if (S.sor.length) { alert('Előbb várd meg, amíg minden mentés elküldődik (' + S.sor.length + ' vár).'); return; }
-  var k = a === 'ujraszamolas' ? 'Újraszámolod az aktuális hetet a mostani tervvel? (kb. fél perc)'
+  var k = a === 'negyedevLap' ? 'Létrehozod a következő negyedév napi lapját? (pár másodperc)' : a === 'ujraszamolas' ? 'Újraszámolod az aktuális hetet a mostani tervvel? (kb. fél perc)'
     : 'Visszavonod az utolsó hétváltást? Az előző hét visszaáll, a lezáráskor a Naplóba írt sorai törlődnek. (kb. fél perc)';
   if (!confirm(k)) return;
   var el = $('#m-ered'); el.hidden = false; el.textContent = 'Folyamatban… (kb. fél perc)';
   apiPost({ a: a, uuid: uuid() }).then(function (r) {
     if (!r.ok) { el.innerHTML = '<span class="hiba">Hiba: ' + esc(r.hiba) + '</span>'; return; }
+    if (a === 'negyedevLap') { var lp = (r.eredmeny || {}).lap; el.innerHTML = lp ? 'Elkészült: <b>' + esc(lp) + '</b>' : 'A következő negyedév lapja már megvan.'; return; }
     S.het = r.het; S.nap = null; S.ossz = null; betoltve = {}; ment('het', S.het); ment('ossz', null);
     var e = r.eredmeny || {};
     el.innerHTML = a === 'ujraszamolas' ? 'Kész. Visszaírt eredmények: <b>' + (e.visszairt || 0) + '</b>' +
@@ -406,7 +450,9 @@ function kovetkezoHet() {
   if (!confirm('Lezárod a hetet, és elindítod a következőt? (kb. fél perc)')) return;
   var el = $('#h-ered'); if (el) { el.hidden = false; el.textContent = 'Hétváltás folyamatban… (kb. fél perc)'; }
   apiPost({ a: 'kovetkezoHet', uuid: uuid() }).then(function (r) {
-    if (r.ok) { S.het = r.het; S.nap = null; S.ossz = null; S.bevNap = null; ment('het', S.het); ment('ossz', null); location.hash = '#/ma'; render(); }
+    if (r.ok) { S.het = r.het; S.nap = null; S.ossz = null; S.bevNap = null; ment('het', S.het); ment('ossz', null);
+      if (r.ujNegyedevLap) S.utolsoHiba = null, alert('Elkészült a következő negyedév napi lapja: ' + r.ujNegyedevLap);
+      location.hash = '#/ma'; render(); }
     else if (el) el.innerHTML = '<span class="hiba">Hiba: ' + esc(r.hiba) + '</span>';
   }).catch(function (e) { if (el) el.innerHTML = '<span class="hiba">Hiba: ' + esc(e.message) + '</span>'; });
 }

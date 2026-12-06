@@ -175,3 +175,7 @@ button.chip { border: 0; }
 .trendtabla .dnt { color: #8FD694; } .trendtabla .upt { color: #F0A07F; }
 .ertsav { display: flex; gap: 2px; height: 8px; margin-top: 10px; border-radius: 4px; overflow: hidden; }
 .ertsav i { display: block; } .ertsav i.up { background: #8FD694; } .ertsav i.dn { background: #F0A07F; } .ertsav i.ta { background: #4A535C; }
+.tarcsasor { display: flex; align-items: center; justify-content: center; gap: 2px; min-height: 92px; }
+.tarcsasor i { display: block; width: 12px; border-radius: 3px; }
+.tarcsasor i.rudveg { width: 34px; height: 10px; background: #8A929A; border-radius: 3px 0 0 3px; }
+.tarcsasor i.rudvege { width: 18px; height: 10px; background: #8A929A; border-radius: 0 3px 3px 0; }

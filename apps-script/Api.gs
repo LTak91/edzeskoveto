@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.1 (2026-12-06) – E3: hosszú távú heti trendek, gyakorlat-értékelés összesítése
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.2 (2026-12-06) – E4: következő negyedév napi lapja automatikusan
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '2.1';
+var API_VERZIO = '2.2';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -66,6 +66,7 @@ function feldolgoz_(d) {
       case 'allapot': return irasZarral_(ss, d, irAllapot_);
       case 'napi': return irasZarral_(ss, d, irNapi_);
       case 'cel': return irasZarral_(ss, d, irCel_);
+      case 'negyedevLap': return irasZarral_(ss, d, function (s2) { return { lap: negyedevElokeszites_(s2, true) }; });
       case 'trendek': return { ok: true, trendek: trendekJson_(ss) };
       case 'ertekeles': return { ok: true, ertekeles: ertekelesJson_(ss) };
       case 'beallitasok': return { ok: true, beallitasok: beallitasokJson_(ss) };
@@ -81,7 +82,8 @@ function feldolgoz_(d) {
         if (d.uuid && marVolt_(ss, d.uuid)) return { ok: true, ismetelt: true, het: hetJson_(ss) };
         kovetkezoHet();
         if (d.uuid) appNaplo_(ss, d.uuid, 'kovetkezoHet');
-        return { ok: true, het: hetJson_(ss) };
+        var nql = ''; try { nql = negyedevElokeszites_(ss); } catch (x) { nql = ''; }
+        return { ok: true, het: hetJson_(ss), ujNegyedevLap: nql };
       case 'generalas':
         if (!teszt) return { ok: false, hiba: 'csak tesztmódban' };
         return { ok: true, generalas: generalas_(ss, Math.min(Number(d.hetek) || 1, 3)), het: hetJson_(ss) };
@@ -640,4 +642,21 @@ function ertekelesJson_(ss) {
     return { nev: n, tervben: !!terv[n], most: most[n] || '', db: g.db, cnt: g.cnt, ut: g.ut, utHet: g.utHet instanceof Date ? ymd_(g.utHet) : '',
       osszkep: p > q ? 'inkább jó' : q > p ? 'inkább rossz' : p + q ? 'vegyes' : 'semleges' };
   }) };
+}
+
+// ---------------------------------------------------------------- E4: következő negyedév napi lapja (v2.2)
+/** Ha az aktuális hét után 2 héten belül új negyedév kezdődik (vagy kenyszer), létrehozza a következő negyedév napi lapját. Visszaad: a létrehozott lap neve vagy ''. */
+function negyedevElokeszites_(ss, kenyszer) {
+  var sh = ss.getSheetByName(LAP.EDZES), het = sh ? sh.getRange('B2').getValue() : new Date();
+  if (!(het instanceof Date)) het = new Date();
+  var most = negyedev_(hetfo_(het)), d = new Date(het); d.setDate(d.getDate() + 14);
+  var kov = negyedev_(hetfo_(d));
+  if (kov.ev === most.ev && kov.q === most.q) {
+    if (!kenyszer) return '';
+    kov = most.q === 4 ? { ev: most.ev + 1, q: 1 } : { ev: most.ev, q: most.q + 1 };
+  }
+  if (ss.getSheetByName(napiLapNev_(kov.ev, kov.q))) return '';
+  lapNapiBevitel_(ss, kov.ev, kov.q);
+  try { lapSorrend_(ss); } catch (x) {}
+  return napiLapNev_(kov.ev, kov.q);
 }
