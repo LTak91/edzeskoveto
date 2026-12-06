@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.6.0';
+var APP_VERZIO = '0.7.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -18,7 +18,7 @@ var S = {
   sor: tolt('sor', []),
   hibak: tolt('hibak', []),
   pih: tolt('pih', null),
-  napi: tolt('napi', {}), ossz: tolt('ossz', null), bevNap: null, terv: tolt('terv', null), tervNap: 0, tort: tolt('tort', null),
+  napi: tolt('napi', {}), ossz: tolt('ossz', null), bevNap: null, terv: tolt('terv', null), tervNap: 0, tort: tolt('tort', null), beall: tolt('beall', null),
   nap: null, akt: null, szinkronban: false, frissitve: tolt('frissitve', null), wake: null
 };
 
@@ -77,7 +77,7 @@ function szinkron() {
       S.sor.shift(); hibaUzenet('a szerver nem mentette (' + ((r && r.hiba) || 'ismeretlen') + ')');
     }
     ment('sor', S.sor);
-    if (S.sor.length) szinkron(); else { allapotJelzo(); var ba = $('#bev-allapot'); if (ba) ba.textContent = bevAllapot(S.napi[S.bevNap]); var ta = $('#terv-allapot'); if (ta && S.terv) ta.innerHTML = tervAllapot(); var ca = $('#cel-allapot'); if (ca) ca.textContent = celAllapot(); frissit(); }
+    if (S.sor.length) szinkron(); else { allapotJelzo(); var ba = $('#bev-allapot'); if (ba) ba.textContent = bevAllapot(S.napi[S.bevNap]); var ta = $('#terv-allapot'); if (ta && S.terv) ta.innerHTML = tervAllapot(); var ca = $('#cel-allapot'); if (ca) ca.textContent = celAllapot(); var pa = $('#beall-allapot'); if (pa && S.beall) pa.textContent = beallAllapot(); frissit(); }
   }).catch(function () {
     S.szinkronban = false; allapotJelzo();
     clearTimeout(ujraproba); ujraproba = setTimeout(szinkron, 20000);
@@ -317,6 +317,7 @@ function nezetBeallitas() {
     '<div class="also" style="padding-left:0;padding-right:0"><button class="gomb halk" onclick="szinkron();frissit(true)">Szinkron és frissítés most</button>' +
     (S.hibak.length ? '<button class="gomb halk" onclick="S.hibak=[];ment(\'hibak\',[]);render()">Hibalista törlése</button>' : '') +
     '</div></div>';
+  h += programBeallitasok() + hetMuveletek();
   return h;
 }
 function beallitasMent() {
@@ -328,6 +329,77 @@ function beallitasMent() {
     if (r.ok) frissit(true);
   }).catch(function (e) { el.innerHTML = '<span class="hiba">Nem érhető el: ' + esc(e.message) + '</span>'; });
 }
+
+// ------------------------------------------------------------------ E2: program beállításai, hétműveletek
+var BEALL_CSOPORT = [
+  ['Progresszió', ['RPE_HATAR', 'RPE_DUPLA', 'CSOKK_ARANY']],
+  ['Deload', ['PROGRAM_KEZDET', 'DELOAD_GYAK', 'DELOAD_ARANY']],
+  ['Heti kalóriajavaslat', ['HATAR_LASSU', 'HATAR_GYORS', 'KCAL_LEPES']],
+  ['Táplálkozás és aktivitás', ['CEL_LEPES', 'CEL_CH', 'CEL_FEH', 'CEL_ZSIR', 'CEL_KCAL', 'F_CH', 'F_FEH', 'F_ZSIR']],
+  ['Egyéb', ['NAP_ELTOLAS', 'ARCHIV_MASOLAT']]];
+
+function beallBetolt(kenyszer) {
+  if (!S.cfg.key || beallBetolt.fut || (!kenyszer && Date.now() - (betoltve.beall || 0) < 60000)) return;
+  if (S.sor.some(function (o) { return o.a === 'beallitasIr'; })) return;
+  beallBetolt.fut = true; betoltve.beall = Date.now();
+  apiGet('beallitasok').then(function (r) {
+    beallBetolt.fut = false;
+    if (r.ok) { S.beall = r.beallitasok; ment('beall', S.beall); if (/^#\/beallitas/.test(location.hash) && !szerkesztes()) render(); }
+  }).catch(function () { beallBetolt.fut = false; });
+}
+function programBeallitasok() {
+  beallBetolt();
+  if (!S.beall) return '<div class="blokk"><div class="cimke">Program beállításai</div><div class="doboz halv">Betöltés…</div></div>';
+  var idx = {}; S.beall.forEach(function (b) { idx[b.kulcs] = b; });
+  return '<div class="blokk"><div class="cimke">Program beállításai – automatikusan mentődik</div>' + BEALL_CSOPORT.map(function (cs) {
+    var elemek = cs[1].filter(function (k) { return idx[k]; });
+    if (!elemek.length) return '';
+    return '<div class="doboz" style="margin-bottom:10px"><b>' + cs[0] + '</b>' + elemek.map(function (k) {
+      var b = idx[k], id = 'p-' + k, v = b.ertek, mezo;
+      if (b.csakOlvas) mezo = '<div class="num" style="padding:10px 0"><b>' + esc(b.tipus === 'szam' ? szam(v) : v) + '</b> <span class="halv">(' + esc(b.csakOlvas) + ')</span></div>';
+      else if (b.tipus === 'igennem') mezo = '<div class="szeg" style="grid-template-columns:1fr 1fr">' + ['IGEN', 'NEM'].map(function (x) {
+          return '<button aria-pressed="' + (String(v).toUpperCase() === x) + '" onclick="beallIr(\'' + k + '\',\'' + x + '\')">' + x + '</button>'; }).join('') + '</div>';
+      else if (b.tipus === 'datum') mezo = '<input id="' + id + '" type="date" value="' + esc(v) + '" onchange="beallIr(\'' + k + '\',this.value)">';
+      else if (b.tipus === 'arany') mezo = '<div style="display:flex;align-items:center;gap:8px"><input id="' + id + '" class="num" inputmode="decimal" value="' + szam(Math.round(Number(v) * 1000) / 10) + '" onchange="beallIr(\'' + k + '\',Number(String(this.value).replace(\',\',\'.\'))/100)"><span class="halv">%</span></div>';
+      else mezo = '<input id="' + id + '" class="num" inputmode="decimal" value="' + esc(szam(v)) + '" onchange="beallIr(\'' + k + '\',this.value)">';
+      return '<div class="mezo" style="margin-top:10px"><label for="' + id + '">' + esc(b.nev) + '</label>' + mezo + (b.megj ? '<div class="halv" style="margin-top:4px">' + esc(b.megj) + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
+  }).join('') + '<div class="halv" id="beall-allapot" style="text-align:center">' + beallAllapot() + '</div></div>';
+}
+function beallAllapot() { return S.sor.some(function (o) { return o.a === 'beallitasIr'; }) ? 'Mentve a telefonon, küldésre vár…' : S.beallMentve ? 'Mentve ✓' : ''; }
+function beallIr(k, v) {
+  var b = (S.beall || []).filter(function (x) { return x.kulcs === k; })[0]; if (!b) return;
+  if (b.tipus === 'szam' || b.tipus === 'arany') { var x = Number(String(v).replace(',', '.')); if (isNaN(x)) { hibaUzenet('nem szám: ' + v); return; } v = x; }
+  if (String(b.ertek) === String(v)) return;
+  b.ertek = v; S.beallMentve = true; ment('beall', S.beall);
+  S.sor = S.sor.filter(function (o, i) { return !(o.a === 'beallitasIr' && o.kulcs === k) || (i === 0 && S.szinkronban); });
+  sorba({ a: 'beallitasIr', kulcs: k, ertek: v });
+  if (!szerkesztes()) render(); else { var el = $('#beall-allapot'); if (el) el.textContent = beallAllapot(); }
+}
+function hetMuveletek() {
+  return '<div class="blokk"><div class="cimke">A hét műveletei</div><div class="doboz" style="display:flex;flex-direction:column;gap:10px">' +
+    '<button class="gomb masod" onclick="hetMuvelet(\'ujraszamolas\')">Aktuális hét újraszámolása</button>' +
+    '<div class="halv">A Terv és a beállítások mostani állapotával újraépíti a hetet. A már beírt eredmények, nehézség és állapot megmaradnak (kivéve a tervből törölt gyakorlatokét).</div>' +
+    '<button class="gomb halk" onclick="hetMuvelet(\'visszavonas\')">Utolsó hétváltás visszavonása</button>' +
+    '<div class="halv">Visszaállítja az előző hetet a lezárás előtti állapotra; a Naplóból és az értékelésből törli a lezáráskor beírt sorokat.</div>' +
+    '<div id="m-ered" class="doboz" hidden></div></div></div>';
+}
+function hetMuvelet(a) {
+  if (S.sor.length) { alert('Előbb várd meg, amíg minden mentés elküldődik (' + S.sor.length + ' vár).'); return; }
+  var k = a === 'ujraszamolas' ? 'Újraszámolod az aktuális hetet a mostani tervvel? (kb. fél perc)'
+    : 'Visszavonod az utolsó hétváltást? Az előző hét visszaáll, a lezáráskor a Naplóba írt sorai törlődnek. (kb. fél perc)';
+  if (!confirm(k)) return;
+  var el = $('#m-ered'); el.hidden = false; el.textContent = 'Folyamatban… (kb. fél perc)';
+  apiPost({ a: a, uuid: uuid() }).then(function (r) {
+    if (!r.ok) { el.innerHTML = '<span class="hiba">Hiba: ' + esc(r.hiba) + '</span>'; return; }
+    S.het = r.het; S.nap = null; S.ossz = null; betoltve = {}; ment('het', S.het); ment('ossz', null);
+    var e = r.eredmeny || {};
+    el.innerHTML = a === 'ujraszamolas' ? 'Kész. Visszaírt eredmények: <b>' + (e.visszairt || 0) + '</b>' +
+        (e.elveszett && e.elveszett.length ? '<br><span class="hiba">Nem került vissza (már nincs a tervben): ' + esc(e.elveszett.join(', ')) + '</span>' : '')
+      : 'Kész. Visszaállítva: <b>' + esc(rovidDatum(e.het)) + '</b> hete.';
+  }).catch(function (x) { el.innerHTML = '<span class="hiba">Hiba: ' + esc(x.message) + '</span>'; });
+}
+
 function kovetkezoHet() {
   betoltve.tort = 0;
   if (S.sor.length) { alert('Előbb várd meg, amíg minden mentés elküldődik (' + S.sor.length + ' vár).'); return; }
@@ -830,11 +902,12 @@ function kaloriaBlokk(o) {
     var szerk = S.celSzerk && S.celSzerk.het === o.het ? S.celSzerk : (S.celSzerk = { het: o.het, ch: c.ch, feh: c.feh, zsir: c.zsir });
     h += '<div><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Napi makrócél</b><span class="num"><b>' + celKcalSzamit(szerk, t) + '</b> <span class="halv">kcal</span></span></div>' +
       '<div class="halv" style="margin-bottom:8px">ettől a héttől (' + rovidDatum(o.het).slice(3) + ') a negyedév végéig</div>' +
-      '<div class="leptetok" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
-      [['ch', 'Szénhidrát (g)'], ['feh', 'Fehérje (g)'], ['zsir', 'Zsír (g)']].map(function (m) {
-        return '<div class="lepteto"><label>' + m[1] + '</label><div><button aria-label="' + m[1] + ' csökkentése" onclick="celLep(\'' + m[0] + '\',-5)">−</button>' +
-          '<input class="num" inputmode="numeric" value="' + szam(szerk[m[0]]) + '" onchange="celIr(\'' + m[0] + '\',this.value)" aria-label="' + m[1] + '">' +
-          '<button aria-label="' + m[1] + ' növelése" onclick="celLep(\'' + m[0] + '\',5)">+</button></div></div>';
+      '<div style="display:flex;flex-direction:column;gap:8px">' +
+      [['ch', 'Szénhidrát'], ['feh', 'Fehérje'], ['zsir', 'Zsír']].map(function (m) {
+        return '<div class="makrosor"><span>' + m[1] + ' <span class="halv">g</span></span>' +
+          '<button aria-label="' + m[1] + ' csökkentése" onclick="celLep(\'' + m[0] + '\',-5)">−</button>' +
+          '<input class="num" inputmode="numeric" value="' + szam(szerk[m[0]]) + '" onchange="celIr(\'' + m[0] + '\',this.value)" aria-label="' + m[1] + ' (g)">' +
+          '<button aria-label="' + m[1] + ' növelése" onclick="celLep(\'' + m[0] + '\',5)">+</button></div>';
       }).join('') + '</div><div class="halv" id="cel-allapot" style="text-align:center;margin-top:6px">' + celAllapot() + '</div></div>';
   }
   return h + '</div></div>';

@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.9 (2026-12-06) – E1: heti kalóriajavaslat, heti makrócél módosítása
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.0 (2026-12-06) – E2: beállítások, aktuális hét újraszámolása, utolsó hétváltás visszavonása
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '1.9';
+var API_VERZIO = '2.0';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -66,6 +66,10 @@ function feldolgoz_(d) {
       case 'allapot': return irasZarral_(ss, d, irAllapot_);
       case 'napi': return irasZarral_(ss, d, irNapi_);
       case 'cel': return irasZarral_(ss, d, irCel_);
+      case 'beallitasok': return { ok: true, beallitasok: beallitasokJson_(ss) };
+      case 'beallitasIr': return irasZarral_(ss, d, irBeallitas_);
+      case 'ujraszamolas': var uj = irasZarral_(ss, d, ujraszamolas_); if (uj.ok) uj.het = hetJson_(ss); return uj;
+      case 'visszavonas': var vv = irasZarral_(ss, d, visszavonasApi_); if (vv.ok) vv.het = hetJson_(ss); return vv;
       case 'terv': return { ok: true, terv: tervJson_(ss) };
       case 'tortenet': return { ok: true, tortenet: tortenetJson_(ss) };
       case 'tervMentes': var tm = irasZarral_(ss, d, irTerv_); if (tm.ok) tm.terv = tervJson_(ss); return tm;
@@ -526,4 +530,63 @@ function tortenetJson_(ss) {
   return sorrend.map(function (nev) {
     return { nev: nev, edzesek: Object.keys(gy[nev]).sort().map(function (d) { return gy[nev][d]; }) };
   });
+}
+
+// ---------------------------------------------------------------- E2: beállítások és hétműveletek (v2.0)
+var BEALL_NEM_SZERK = { CEL_KCAL: 'számított (képlet)', NAP_ELTOLAS: 'a Terv fülön állítható' };
+
+function beallitasokJson_(ss) {
+  return BEALLITASOK.map(function (b) {
+    var r = ss.getRangeByName(b[0]), v = r ? r.getValue() : null;
+    var tipus = b[0] === 'PROGRAM_KEZDET' ? 'datum' : b[0] === 'ARCHIV_MASOLAT' ? 'igennem' :
+      b[0] === 'NAP_ELTOLAS' ? 'szoveg' : /_ARANY$/.test(b[0]) ? 'arany' : 'szam';
+    return { kulcs: b[0], nev: b[1], megj: b[3], tipus: tipus, csakOlvas: BEALL_NEM_SZERK[b[0]] || '',
+      ertek: v instanceof Date ? ymd_(v) : v };
+  });
+}
+
+function irBeallitas_(ss, d) {
+  var b = BEALLITASOK.filter(function (x) { return x[0] === d.kulcs; })[0];
+  if (!b) throw new Error('ismeretlen beállítás: ' + d.kulcs);
+  if (BEALL_NEM_SZERK[d.kulcs]) throw new Error(b[1] + ': ' + BEALL_NEM_SZERK[d.kulcs]);
+  var r = ss.getRangeByName(d.kulcs), v = d.ertek;
+  if (d.kulcs === 'PROGRAM_KEZDET') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) throw new Error('dátum: ÉÉÉÉ-HH-NN');
+    v = new Date(v + 'T12:00:00');
+  } else if (d.kulcs === 'ARCHIV_MASOLAT') {
+    v = String(v).toUpperCase() === 'NEM' ? 'NEM' : 'IGEN';
+  } else {
+    v = Number(String(v).replace(',', '.'));
+    if (isNaN(v)) throw new Error(b[1] + ': nem szám');
+    if (/_ARANY$/.test(d.kulcs) && !(v >= 0 && v < 1)) throw new Error(b[1] + ': 0 és 1 között (pl. 0,1 = 10%)');
+  }
+  r.setValue(v);
+  return { kulcs: d.kulcs };
+}
+
+/** „Aktuális hét céljainak újraszámolása” a Terv mostani állapotával, a héten már beírt eredmények, nehézség és állapot megtartásával. */
+function ujraszamolas_(ss, d) {
+  var elotte = hetJson_(ss), sh = ss.getSheetByName(LAP.EDZES), het = sh.getRange('B2').getValue();
+  hetFeltoltes_(ss, het instanceof Date ? het : new Date(), aktualisInfo_(sh));
+  var vissza = 0, elveszett = [];
+  elotte.napok.forEach(function (nap) {
+    nap.gyakorlatok.forEach(function (g) {
+      g.sorozatok.forEach(function (s) {
+        var e = s.eredmeny;
+        if (e.suly === null && e.ism === null && e.rpe === null) return;
+        try { irSorozat_(ss, { datum: nap.datum, gyakorlat: g.nev, s: s.s, suly: e.suly, ism: e.ism, rpe: e.rpe }); vissza++; }
+        catch (x) { if (elveszett.indexOf(g.nev) < 0) elveszett.push(g.nev); }
+      });
+    });
+    try { if (nap.nehezseg) irNehezseg_(ss, { datum: nap.datum, ertek: nap.nehezseg }); } catch (x) {}
+    try { if (nap.allapot) irAllapot_(ss, { datum: nap.datum, ertek: nap.allapot }); } catch (x) {}
+  });
+  try { napiOsszesitok_(ss, ss.getSheetByName(LAP.EDZES)); } catch (x) {}
+  return { visszairt: vissza, elveszett: elveszett };
+}
+
+function visszavonasApi_(ss, d) {
+  var het = visszavonas_(ss);
+  if (!het) throw new Error('nincs visszavonható hétváltás (nincs archivált előző hét)');
+  return { het: ymd_(het) };
 }
