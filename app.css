@@ -162,3 +162,5 @@ body.pihen { padding-bottom: calc(var(--nav-h) + var(--also-biztonsag) + 84px); 
 .mezo select { min-height: 48px; border-radius: 14px; border: 1px solid var(--s2); background: var(--s1); padding: 0 12px; font-size: 15px; color: var(--tx); }
 .szeg button:disabled { opacity: 0.3; }
 button.chip { border: 0; }
+.gombreset { border: 0; font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; }
+.gombreset:disabled { opacity: 0.6; }

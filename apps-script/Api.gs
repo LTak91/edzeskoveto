@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.7 (2026-12-05) – súlylépcső gyakorlatonként (Terv szerkesztő és edzés közbeni léptető)
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.8 (2026-12-06) – gyakorlatonkénti fejlődés és PR-ek a Naplóból
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '1.7';
+var API_VERZIO = '1.8';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -66,6 +66,7 @@ function feldolgoz_(d) {
       case 'allapot': return irasZarral_(ss, d, irAllapot_);
       case 'napi': return irasZarral_(ss, d, irNapi_);
       case 'terv': return { ok: true, terv: tervJson_(ss) };
+      case 'tortenet': return { ok: true, tortenet: tortenetJson_(ss) };
       case 'tervMentes': var tm = irasZarral_(ss, d, irTerv_); if (tm.ok) tm.terv = tervJson_(ss); return tm;
       case 'katalogusLepes': var kl = irasZarral_(ss, d, irKatalogusLepes_); if (kl.ok) kl.terv = tervJson_(ss); return kl;
       case 'katalogusUj': var ku = irasZarral_(ss, d, irKatalogus_); if (ku.ok) ku.terv = tervJson_(ss); return ku;
@@ -478,4 +479,21 @@ function irKatalogusLepes_(ss, d) {
   var k = ss.getSheetByName(LAP.KATALOGUS), n = k.getLastRow(), v = k.getRange(2, 1, Math.max(n - 1, 1), 1).getValues();
   for (var i = 0; i < v.length; i++) if (String(v[i][0]) === nev) { k.getRange(i + 2, 4).setValue(l); return { sor: i + 2 }; }
   throw new Error('nincs a katalógusban: ' + nev);
+}
+
+// ---------------------------------------------------------------- fejlődés (v1.8)
+/** A Napló összes edzése gyakorlatonként, dátum szerint: [{nev, edzesek:[{d, dl, s:[[súly, ism, rpe], …]}]}]. A deload heteket jelöli. */
+function tortenetJson_(ss) {
+  var sh = ss.getSheetByName(LAP.NAPLO), n = utolsoAdatsor_(sh), gy = {}, sorrend = [];
+  if (n < 2) return [];
+  sh.getRange(2, 1, n - 1, 8).getValues().forEach(function (r) {
+    if (!(r[0] instanceof Date) || !r[2] || r[4] === '' || r[5] === '') return;
+    var nev = String(r[2]), d = ymd_(r[0]);
+    if (!gy[nev]) { gy[nev] = {}; sorrend.push(nev); }
+    var e = gy[nev][d] || (gy[nev][d] = { d: d, dl: String(r[7]).indexOf('DELOAD') >= 0, s: [] });
+    e.s.push([szamV_(r[4]) || 0, szamV_(r[5]) || 0, r[6] === '' ? null : szamV_(r[6])]);
+  });
+  return sorrend.map(function (nev) {
+    return { nev: nev, edzesek: Object.keys(gy[nev]).sort().map(function (d) { return gy[nev][d]; }) };
+  });
 }
