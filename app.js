@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.10.0';
+var APP_VERZIO = '0.10.1';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -1222,6 +1222,7 @@ window.addEventListener('online', function () { szinkron(); });
 window.addEventListener('offline', allapotJelzo);
 var nyitottNap = ma();
 document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'hidden' && hangCtx) { try { hangCtx.close(); } catch (x) {} hangCtx = null; }   // iOS: háttér után a régi AudioContext néma marad
   if (document.visibilityState === 'hidden' && szerkesztes()) document.activeElement.blur();   // háttérbe tételkor is mentsen
   if (document.visibilityState === 'visible' && nyitottNap !== ma()) { nyitottNap = ma(); S.bevNap = null; S.nap = null; render(); }
   if (document.visibilityState === 'visible') { szinkron(); frissit(); pihenoRajz(); if (/^#\/gy\//.test(location.hash)) ebrenTart(true); }
