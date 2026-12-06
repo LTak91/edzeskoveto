@@ -332,6 +332,7 @@ function prTipp(g) {
 
 // ------------------------------------------------------------------ E5: pihenő hangjelzés (Web Audio, ezen a telefonon állítható)
 var hangCtx = null;
+document.addEventListener('touchend', function () { if (!hangCtx || hangCtx.state !== 'running') hangInit(); }, { passive: true });   // bármely érintés feloldja
 function hangCfg() { return S.hang || (S.hang = tolt('hang', { be: true, elo: true })); }
 function hangInit() {   // felhasználói érintésre kell feloldani (iOS)
   try { if (!hangCtx) hangCtx = new (window.AudioContext || window.webkitAudioContext)(); if (hangCtx.state === 'suspended') hangCtx.resume(); } catch (x) { hangCtx = null; }
