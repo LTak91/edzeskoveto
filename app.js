@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.10.1';
+var APP_VERZIO = '0.11.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -160,7 +160,8 @@ function nezetNap() {
     var kesziras = g.sorozatok.filter(function (s) { return s.eredmeny.ism !== null; }).length;
     var cel = (kesz ? '✓ ' : most && kesziras ? 'Folyamatban · ' : '') + g.sorozatok.length + ' × ' + szam(s0.cel.suly) + ' kg · ' + szam(s0.cel.ism) + ' ism.';
     return '<a class="kartya ' + (kesz ? 'kesz' : most ? 'most' : '') + '" href="#/gy/' + S.nap + '/' + gi + '">' +
-      '<span class="sav"></span><span class="tor"><span class="nev">' + esc(g.nev) + '</span><span class="cel num">' + esc(cel) + '</span></span>' +
+      '<span class="sav" style="background:' + izomSzin(gyIzom(g).izom, gyIzom(g).szin) + '"></span><span class="tor"><span class="nev">' + esc(g.nev) + '</span><span class="cel num">' +
+      (gyIzom(g).izom ? '<span class="izomcimke" style="color:' + izomSzin(gyIzom(g).izom, gyIzom(g).szin) + '">' + esc(gyIzom(g).izom) + '</span> · ' : '') + esc(cel) + '</span></span>' +
       (g.cimke ? '<span class="chip ' + cimkeOsztaly(g.cimke) + '">' + esc(cimkeRovid(g.cimke)) + '</span>' : '') + '</a>';
   }).join('') + '</div>';
   var nl = (S.het.listak && S.het.listak.nehezseg) || ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
@@ -433,7 +434,7 @@ function nezetBeallitas() {
     '<div class="also" style="padding-left:0;padding-right:0"><button class="gomb halk" onclick="szinkron();frissit(true)">Szinkron és frissítés most</button>' +
     (S.hibak.length ? '<button class="gomb halk" onclick="S.hibak=[];ment(\'hibak\',[]);render()">Hibalista törlése</button>' : '') +
     '</div></div>';
-  h += programBeallitasok() + hangBeallitas() + tarcsaBeallitas() + hetMuveletek();
+  h += programBeallitasok() + hangBeallitas() + tarcsaBeallitas() + savBeallitas() + hetMuveletek();
   return h;
 }
 function beallitasMent() {
@@ -647,7 +648,9 @@ function tervBetolt(kenyszer) {
 }
 
 function katalogusElem(nev) { return ((S.terv && S.terv.katalogus) || []).filter(function (k) { return k.nev === nev; })[0] || null; }
-function izomSzin(izom) {
+function izomSzin(izom, szin) {
+  if (szin && /^#[0-9a-f]{6}$/i.test(szin)) return szin;
+  var sz = S.terv && S.terv.izomSzinek; if (sz && sz[izom]) return sz[izom];
   var m = { 'Mell': '#8FC27A', 'Hát': '#7FB8F0', 'Váll': '#A99BE0', 'Hátsó váll': '#C9BFEA', 'Bicepsz': '#F0B37F', 'Tricepsz': '#E8CF6A',
     'Láb': '#E89A9A', 'Comb': '#E89A9A', 'Farizom': '#F0A6C8', 'Has': '#7FD6C8', 'Vádli': '#B9C77F' };
   return m[izom] || '#3A424C';
@@ -936,7 +939,8 @@ function gyakorlatLista() {
     var e = g.edzesek.filter(function (x) { return !x.dl; }), ut = e[e.length - 1], m = ut ? edzesMutato(ut) : null;
     var reg = e.filter(function (x) { return ut && x.d <= datumPlusz(ut.d, -28); }).pop(), mr = reg ? edzesMutato(reg) : null;
     var k = m && mr ? Math.round((m.e1rm - mr.e1rm) * 10) / 10 : null;
-    return '<button class="kartya gombreset" onclick="location.hash=\'#/fejlodes/' + encodeURIComponent(g.nev) + '\'">' +
+    var gi0 = gyIzom({ nev: g.nev });
+    return '<button class="kartya gombreset" onclick="location.hash=\'#/fejlodes/' + encodeURIComponent(g.nev) + '\'"><span class="sav" style="background:' + izomSzin(gi0.izom, gi0.szin) + '"></span>' +
       '<span class="tor"><span class="nev">' + esc(g.nev) + (tervben.indexOf(g.nev) < 0 ? ' <span class="halv">(nincs a tervben)</span>' : '') + '</span>' +
       '<span class="cel">' + (m ? 'utolsó: ' + szam(m.top[0]) + ' × ' + szam(m.top[1]) + ' · ' + rovidDatum(ut.d) : 'nincs adat') + ' · ' + g.edzesek.length + ' edzés</span></span>' +
       (k === null ? '' : '<span class="chip ' + (k > 0 ? 'up' : k < 0 ? 'dn' : 'ta') + '" style="flex:none">' + (k > 0 ? '▲ ' : k < 0 ? '▼ ' : '= ') + szam(Math.abs(k)) + ' kg</span>') + '</button>';
@@ -1149,6 +1153,52 @@ function nezetErtekeles() {
   return h;
 }
 
+
+// ------------------------------------------------------------------ E6: izomcsoportok
+/** Egy gyakorlat izomcsoportja és színe: a heti adatból (Api 2.5), különben a betöltött tervkatalógusból. */
+function gyIzom(g) {
+  if (g && g.izom) return { izom: g.izom, szin: g.szin };
+  var k = g && katalogusElem(g.nev); if (k) return { izom: k.izom, szin: k.szin };
+  var x = null; napok().some(function (n) { return n.gyakorlatok.some(function (y) { if (y.nev === g.nev && y.izom) { x = y; return true; } }); });
+  return x ? { izom: x.izom, szin: x.szin } : { izom: '', szin: '' };
+}
+function savCfg() { return S.sorSav || (S.sorSav = tolt('sorSav', { min: 10, max: 20 })); }
+function izomSorozatok() {
+  var cs = {};
+  napok().forEach(function (n) { n.gyakorlatok.forEach(function (g) {
+    var iz = gyIzom(g), k = iz.izom || 'Egyéb', o = cs[k] || (cs[k] = { izom: k, szin: izomSzin(iz.izom, iz.szin), terv: 0, kesz: 0, gy: {} });
+    var t = g.sorozatok.length, d = g.sorozatok.filter(function (s) { return s.eredmeny.ism !== null && s.eredmeny.ism > 0; }).length;
+    o.terv += t; o.kesz += d;
+    var e = o.gy[g.nev] || (o.gy[g.nev] = { terv: 0, kesz: 0 }); e.terv += t; e.kesz += d;
+  }); });
+  return Object.keys(cs).map(function (k) { return cs[k]; }).sort(function (a, b) { return b.terv - a.terv; });
+}
+function izomBlokk() {
+  if (!S.het || !napok().length) return '';
+  var l = izomSorozatok(), c = savCfg(); if (!l.length) return '';
+  var skala = Math.max(c.max + 5, Math.max.apply(null, l.map(function (x) { return x.terv; })));
+  var px = function (v) { return Math.min(100, v / skala * 100); };
+  return '<div class="blokk"><div class="cimke">Heti sorozatszám izomcsoportonként – ajánlott ' + c.min + '–' + c.max + '</div><div class="doboz" style="display:flex;flex-direction:column;gap:10px">' +
+    l.map(function (x) {
+      var allapot = x.terv < c.min ? 'keves' : x.terv > c.max ? 'sok' : 'jo', nyit = S.izomNyit === x.izom;
+      return '<button class="gombreset izomsor" onclick="S.izomNyit=' + (nyit ? 'null' : '\'' + esc(x.izom) + '\'') + ';render()">' +
+        '<div style="display:flex;align-items:center;gap:8px"><i class="potty" style="background:' + x.szin + '"></i><b style="flex:1">' + esc(x.izom) + '</b>' +
+        '<span class="num"><b>' + x.kesz + '</b> <span class="halv">/ ' + x.terv + ' sor.</span></span>' +
+        '<span class="chip ' + (allapot === 'jo' ? 'up' : allapot === 'sok' ? 'dn' : 'ta') + '">' + (allapot === 'jo' ? 'sávban' : allapot === 'sok' ? 'sok' : 'kevés') + '</span></div>' +
+        '<div class="izomsav"><span class="ajanlott" style="left:' + px(c.min) + '%;width:' + (px(c.max) - px(c.min)) + '%"></span>' +
+        '<span class="terv" style="width:' + px(x.terv) + '%;background:' + x.szin + '"></span><span class="kesz" style="width:' + px(x.kesz) + '%;background:' + x.szin + '"></span></div>' +
+        (nyit ? '<div class="halv" style="margin-top:6px;display:flex;flex-direction:column;gap:2px">' + Object.keys(x.gy).map(function (n) {
+          return '<span>' + esc(n) + ': ' + x.gy[n].kesz + ' / ' + x.gy[n].terv + '</span>'; }).join('') + '</div>' : '') + '</button>';
+    }).join('') + '<div class="halv">Halvány sáv: tervezett, telt sáv: elvégzett; a keret az ajánlott tartomány. Koppints a gyakorlatokért.</div></div></div>';
+}
+function savBeallitas() {
+  var c = savCfg();
+  return '<div class="blokk"><div class="cimke">Heti sorozatszám – ajánlott sáv (ezen a telefonon)</div><div class="doboz" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+    '<div class="mezo" style="margin:0"><label for="sv-min">Minimum</label><input id="sv-min" class="num" inputmode="numeric" value="' + c.min + '" onchange="savAllit(\'min\',this.value)"></div>' +
+    '<div class="mezo" style="margin:0"><label for="sv-max">Maximum</label><input id="sv-max" class="num" inputmode="numeric" value="' + c.max + '" onchange="savAllit(\'max\',this.value)"></div></div></div>';
+}
+function savAllit(k, v) { var n = Math.round(Number(v)), c = savCfg(); if (!(n >= 0 && n <= 60)) { hibaUzenet('0–60 közötti szám'); return; } c[k] = n; if (c.min > c.max) { var t = c.min; c.min = c.max; c.max = t; } ment('sorSav', c); if (!szerkesztes()) render(); }
+
 function nezetHaladas() {
   osszBetolt(); tortenetBetolt();
   var o = S.ossz, h = fejlec('Heti összegzés', S.het ? programSzoveg() + ' · ' + (S.het.het || '').slice(5).replace('-', '.') + '. hét' : '');
@@ -1173,6 +1223,7 @@ function nezetHaladas() {
       return '<div><span class="' + (i === tr.length - 1 ? 'ac' : 'halv') + '">' + (v === null || v === undefined ? '–' : szam(v)) + '</span><i style="height:' + mag + 'px" class="' + (i === tr.length - 1 ? 'ak' : '') + '"></i><span class="halv">' + x.het.slice(5).replace('-', '.') + '.</span></div>';
     }).join('') + '</div></div></div>';
   h += e3Linkek();
+  h += izomBlokk();
   h += kaloriaBlokk(o);
   h += prBlokk();
   h += '<div class="blokk"><div class="cimke">Napok összesítője (kg × ism.: tény / cél)</div><div class="doboz" style="display:flex;flex-direction:column;gap:6px">' +

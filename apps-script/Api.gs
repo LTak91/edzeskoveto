@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.4 (2026-12-06) – hiányzó nevesített beállítás-tartomány pótlása mentéskor
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.5 (2026-12-06) – E6: izomcsoport és szín a heti és a terv adatban
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '2.4';
+var API_VERZIO = '2.5';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -142,7 +142,8 @@ function hetJson_(ss) {
   var n = sh.getLastRow();
   var v = sh.getRange(1, 1, n, 14).getValues();
   var lepesek = {}, kk = ss.getSheetByName(LAP.KATALOGUS);
-  if (kk.getLastRow() >= 2) kk.getRange(2, 1, kk.getLastRow() - 1, 4).getValues().forEach(function (x) { if (x[0]) lepesek[x[0]] = szamV_(x[3]) || 2.5; });
+  var izmok = {};
+  if (kk.getLastRow() >= 2) kk.getRange(2, 1, kk.getLastRow() - 1, 5).getValues().forEach(function (x) { if (x[0]) { lepesek[x[0]] = szamV_(x[3]) || 2.5; izmok[x[0]] = { izom: String(x[1] || ''), szin: String(x[4] || IZOM_SZINEK[x[1]] || '') }; } });
   var het = { het: ymd_(sh.getRange('B2').getValue()), fejlec: String(sh.getRange('A3').getValue()),
     deload: sh.getRange('L1').getValue() === true, napok: [],
     listak: { allapot: ['Elvégezve', 'Kihagyás ', 'Félbeszakadt '], nehezseg: NEHEZSEG_LISTA, info: INFO_LISTA } };
@@ -160,7 +161,7 @@ function hetJson_(ss) {
     if (jel === 'S') {
       if (r[13] === 1 || !gy || gy.nev !== r[12]) {
         var c = String(r[2] || '').split('\n');
-        gy = { nev: r[12], info: String(r[1] || ''), cimke: c[0] || '', tartomany: c[1] || '', sorozatok: [], lepes: lepesek[r[12]] || 2.5,
+        gy = { nev: r[12], info: String(r[1] || ''), cimke: c[0] || '', tartomany: c[1] || '', sorozatok: [], lepes: lepesek[r[12]] || 2.5, izom: (izmok[r[12]] || {}).izom || '', szin: (izmok[r[12]] || {}).szin || '',
           multDatum: mult[r[12]] ? mult[r[12]].datum : '' };
         nap.gyakorlatok.push(gy);
       } else if (r[13] === 2 && !gy.tartomany) {
@@ -449,11 +450,11 @@ function tervJson_(ss) {
   });
   napok.forEach(function (x) { x.gyakorlatok.sort(function (a, b) { return (a.sorrend || 99) - (b.sorrend || 99); }); });
   var k = ss.getSheetByName(LAP.KATALOGUS), kat = [];
-  if (k.getLastRow() >= 2) k.getRange(2, 1, k.getLastRow() - 1, 4).getValues().forEach(function (r) {
-    if (r[0]) kat.push({ nev: String(r[0]), izom: String(r[1] || ''), eszkoz: String(r[2] || ''), lepes: szamV_(r[3]) || 2.5 });
+  if (k.getLastRow() >= 2) k.getRange(2, 1, k.getLastRow() - 1, 5).getValues().forEach(function (r) {
+    if (r[0]) kat.push({ nev: String(r[0]), izom: String(r[1] || ''), eszkoz: String(r[2] || ''), lepes: szamV_(r[3]) || 2.5, szin: String(r[4] || IZOM_SZINEK[r[1]] || '') });
   });
   var elt = String(beallitas_('NAP_ELTOLAS') || '0,1,3,4').split(/[,; ]+/).map(Number).filter(function (x) { return !isNaN(x); });
-  return { napok: napok, eltolas: elt, katalogus: kat, izomcsoportok: Object.keys(IZOM_SZINEK), korlat: TERV_KORLAT };
+  return { napok: napok, eltolas: elt, katalogus: kat, izomcsoportok: Object.keys(IZOM_SZINEK), izomSzinek: IZOM_SZINEK, korlat: TERV_KORLAT };
 }
 
 /** A teljes tervet felülírja (napok → gyakorlatok sorrendben). Előtte az előző állapotot elmenti a rejtett „TervElőzmény” lapra. */
