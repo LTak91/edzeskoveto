@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.7.1';
+var APP_VERZIO = '0.8.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -18,7 +18,7 @@ var S = {
   sor: tolt('sor', []),
   hibak: tolt('hibak', []),
   pih: tolt('pih', null),
-  napi: tolt('napi', {}), ossz: tolt('ossz', null), bevNap: null, terv: tolt('terv', null), tervNap: 0, tort: tolt('tort', null), beall: tolt('beall', null),
+  napi: tolt('napi', {}), ossz: tolt('ossz', null), bevNap: null, terv: tolt('terv', null), tervNap: 0, tort: tolt('tort', null), beall: tolt('beall', null), trendek: tolt('trendek', null), ertekeles: tolt('ertekeles', null),
   nap: null, akt: null, szinkronban: false, frissitve: tolt('frissitve', null), wake: null
 };
 
@@ -401,7 +401,7 @@ function hetMuvelet(a) {
 }
 
 function kovetkezoHet() {
-  betoltve.tort = 0;
+  betoltve.tort = 0; betoltve.trendek = 0; betoltve.ertekeles = 0;
   if (S.sor.length) { alert('Előbb várd meg, amíg minden mentés elküldődik (' + S.sor.length + ' vár).'); return; }
   if (!confirm('Lezárod a hetet, és elindítod a következőt? (kb. fél perc)')) return;
   var el = $('#h-ered'); if (el) { el.hidden = false; el.textContent = 'Hétváltás folyamatban… (kb. fél perc)'; }
@@ -934,6 +934,100 @@ function celLep(k, d) { var c = S.celSzerk; c[k] = Math.max(0, Math.round((Numbe
 function celIr(k, v) { var x = Number(String(v).replace(',', '.')); if (isNaN(x) || x < 0) { hibaUzenet('nem szám: ' + v); return; } S.celSzerk[k] = Math.round(x); celMent(); if (!szerkesztes()) render(); }
 function celJavaslat(dg) { var c = S.celSzerk; if (!c) return; c.ch = Math.max(0, Math.round(c.ch + dg)); celMent(); render(); }
 
+// ------------------------------------------------------------------ E3: hosszú távú trendek, gyakorlat-értékelés
+function e3Linkek() {
+  return '<div class="blokk" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+    '<button class="doboz gombreset" onclick="location.hash=\'#/trendek\'"><b>Hosszú távú trendek</b><div class="halv">súly, kalória, lépés, volumen ›</div></button>' +
+    '<button class="doboz gombreset" onclick="location.hash=\'#/ertekeles\'"><b>Gyakorlat-értékelések</b><div class="halv">Infó értékelések összesítve ›</div></button></div>';
+}
+function e3Betolt(a, kulcs, kenyszer) {
+  if (!S.cfg.key || e3Betolt[kulcs] || (!kenyszer && Date.now() - (betoltve[kulcs] || 0) < 300000 && S[kulcs])) return;
+  e3Betolt[kulcs] = true; betoltve[kulcs] = Date.now();
+  apiGet(a).then(function (r) {
+    e3Betolt[kulcs] = false;
+    if (r.ok) { S[kulcs] = r[a]; ment(kulcs, S[kulcs]); if (location.hash.indexOf('#/' + a) === 0) render(); } else hibaUzenet(r.hiba);
+  }).catch(function () { e3Betolt[kulcs] = false; });
+}
+
+var TREND_MUT = [['suly', 'Testsúly', 'kg', 2], ['kcal', 'Kalória', 'kcal', 0], ['lepes', 'Lépés', 'lépés', 0], ['vol', 'Volumen', 'kg × ism.', 0], ['edzes', 'Edzésnap', 'nap', 0]];
+function nezetTrendek() {
+  e3Betolt('trendek', 'trendek');
+  var h = fejlec('Hosszú távú trendek', 'Heti átlagok', '#/haladas');
+  if (!S.trendek) return h + '<div class="ures">Betöltés…</div>';
+  var tav = S.trendTav || 12, mk = S.trendMut || 'suly', m = TREND_MUT.filter(function (x) { return x[0] === mk; })[0];
+  var l = tav ? S.trendek.slice(-tav) : S.trendek.slice();
+  h += '<div class="blokk"><div class="szeg" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px">' + [[12, '12 hét'], [26, '26 hét'], [0, 'Összes']].map(function (x) {
+      return '<button aria-pressed="' + (x[0] === tav) + '" onclick="S.trendTav=' + x[0] + ';S.trendPont=undefined;render()">' + x[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="szeg" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:10px">' + TREND_MUT.map(function (x) {
+      return '<button aria-pressed="' + (x[0] === mk) + '" onclick="S.trendMut=\'' + x[0] + '\';S.trendPont=undefined;render()" style="font-size:12px;padding:0 2px">' + x[1] + '</button>'; }).join('') + '</div>';
+  var pont = l.map(function (x, i) { return { i: i, d: x.het, v: x[mk], dl: x.deload }; }).filter(function (p) { return p.v !== null && p.v !== undefined && !(mk !== 'suly' && mk !== 'kcal' && mk !== 'lepes' ? false : false); });
+  if (mk === 'vol' || mk === 'edzes') pont = pont.filter(function (p) { return p.v > 0; });
+  h += '<div class="doboz" style="padding:12px 8px 8px">' + (pont.length ? trendGrafikon(pont, m) : '<div class="halv" style="text-align:center;padding:20px">Ebben az időszakban nincs adat.</div>') + '</div>';
+  if (pont.length >= 2) {
+    var elso = pont[0].v, ut = pont[pont.length - 1].v, d = Math.round((ut - elso) * Math.pow(10, m[3])) / Math.pow(10, m[3]);
+    h += '<div class="halv" style="text-align:center;margin-top:6px">Változás az időszakban: <b class="num" style="color:var(--tx)">' + (d > 0 ? '+' : d < 0 ? '−' : '') + szam(Math.abs(d)) + ' ' + m[2] + '</b>' +
+      ' (' + rovidDatum(pont[0].d).slice(3) + ' → ' + rovidDatum(pont[pont.length - 1].d).slice(3) + ')</div>';
+  }
+  h += '</div><div class="blokk"><div class="cimke">Hetek (legújabb elöl)</div><div class="doboz" style="padding:8px 10px;overflow-x:auto">' +
+    '<table class="trendtabla num"><tr><th>Hét</th><th>Súly</th><th>Δ</th><th>kcal</th><th>Lépés</th><th>Edzés</th><th>Volumen</th></tr>' +
+    l.map(function (x, i) { var e = i ? l[i - 1] : null, ds = e && e.suly !== null && x.suly !== null ? Math.round((x.suly - e.suly) * 100) / 100 : null; return { x: x, ds: ds }; }).reverse().map(function (o) {
+      var x = o.x;
+      return '<tr><td>' + rovidDatum(x.het).slice(3) + (x.deload ? ' <span class="halv">dl</span>' : '') + '</td><td>' + (x.suly === null ? '–' : szam(x.suly)) + '</td>' +
+        '<td class="' + (o.ds === null ? '' : o.ds < 0 ? 'dnt' : o.ds > 0 ? 'upt' : '') + '">' + (o.ds === null ? '' : (o.ds > 0 ? '+' : '') + szam(o.ds)) + '</td>' +
+        '<td>' + kcalKerek(x.kcal) + '</td><td>' + (x.lepes ? Math.round(x.lepes / 100) / 10 + 'e' : '–') + '</td><td>' + (x.edzes || '–') + '</td><td>' + (x.vol ? Math.round(x.vol / 100) / 10 + 'k' : '–') + '</td></tr>';
+    }).join('') + '</table></div><div class="halv" style="margin-top:6px">Lépés ezerben (e), volumen ezer kg×ism.-ben (k); dl = deload hét.</div></div>';
+  return h;
+}
+/** Egy mutató vonaldiagramja (egy tengely), koppintásra kiírja a hét értékét. */
+function trendGrafikon(p, m) {
+  var W = 340, H = 180, L = 40, R = 10, T = 12, B = 26;
+  var v = p.map(function (q) { return q.v; }), mn = Math.min.apply(null, v), mx = Math.max.apply(null, v);
+  if (mx === mn) { mx += 1; mn = Math.max(0, mn - 1); }
+  var pad = (mx - mn) * 0.12; mn = Math.max(0, mn - pad); mx += pad;
+  var x = function (i) { return p.length === 1 ? L + (W - L - R) / 2 : L + i * (W - L - R) / (p.length - 1); };
+  var y = function (val) { return T + (1 - (val - mn) / (mx - mn)) * (H - T - B); };
+  var g = '', fmt = function (t) { return m[3] ? szam(Math.round(t * 10) / 10) : Math.round(t).toLocaleString('hu-HU'); };
+  [mn, (mn + mx) / 2, mx].forEach(function (t) { g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="#232931"/>' +
+    '<text x="' + (L - 6) + '" y="' + (y(t) + 4) + '" text-anchor="end" fill="#9AA3AB" font-size="10">' + fmt(t) + '</text>'; });
+  var ck = p.length <= 6 ? p.map(function (q, j) { return j; }) : [0, Math.round((p.length - 1) / 2), p.length - 1];
+  ck.forEach(function (j) { g += '<text x="' + x(j) + '" y="' + (H - 8) + '" text-anchor="' + (p.length > 1 && j === 0 ? 'start' : p.length > 1 && j === p.length - 1 ? 'end' : 'middle') + '" fill="#9AA3AB" font-size="10">' + rovidDatum(p[j].d).slice(3) + '</text>'; });
+  var d = ''; p.forEach(function (q, j) { d += (j ? 'L' : 'M') + x(j).toFixed(1) + ' ' + y(q.v).toFixed(1); });
+  g += '<path d="' + d + '" fill="none" stroke="#C6F35C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  p.forEach(function (q, j) {
+    g += '<circle cx="' + x(j) + '" cy="' + y(q.v) + '" r="' + (p.length > 30 ? 2.5 : 4) + '" fill="' + (q.dl ? '#171B20' : '#C6F35C') + '" stroke="' + (q.dl ? '#C6F35C' : '#171B20') + '" stroke-width="2"/>' +
+      '<rect x="' + (x(j) - Math.max(6, (W - L - R) / p.length / 2)) + '" y="' + T + '" width="' + Math.max(12, (W - L - R) / p.length) + '" height="' + (H - T - B) + '" fill="transparent" onclick="S.trendPont=' + j + ';render()"/>';
+  });
+  var sel = S.trendPont !== undefined && S.trendPont < p.length ? S.trendPont : p.length - 1;
+  g += '<line x1="' + x(sel) + '" x2="' + x(sel) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#9AA3AB" stroke-dasharray="3 3" pointer-events="none"/>';
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + esc(m[1]) + ' hetente">' + g + '</svg>' +
+    '<div class="num" style="text-align:center;font-size:14px;padding-top:4px">' + rovidDatum(p[sel].d).slice(3) + ' hete: <b>' + fmt(p[sel].v) + ' ' + m[2] + '</b>' + (p[sel].dl ? ' <span class="halv">(deload)</span>' : '') + '</div>';
+}
+
+function nezetErtekeles() {
+  e3Betolt('ertekeles', 'ertekeles');
+  var h = fejlec('Gyakorlat-értékelések', 'Infó értékelések hetenként összesítve', '#/haladas');
+  var e = S.ertekeles; if (!e) return h + '<div class="ures">Betöltés…</div>';
+  var sz = S.ertSzuro || 'mind';
+  var l = e.gyakorlatok.filter(function (g) { return sz === 'mind' || (sz === 'terv' && g.tervben) || (sz === 'rossz' && g.osszkep === 'inkább rossz'); });
+  l.sort(function (a, b) { return (b.tervben - a.tervben) || a.nev.localeCompare(b.nev, 'hu'); });
+  h += '<div class="szeg" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0 10px">' + [['mind', 'Mind'], ['terv', 'Tervben'], ['rossz', 'Inkább rossz']].map(function (x) {
+    return '<button aria-pressed="' + (x[0] === sz) + '" onclick="S.ertSzuro=\'' + x[0] + '\';render()">' + x[1] + '</button>'; }).join('') + '</div>';
+  var szin = function (x) { return e.poz.indexOf(x) >= 0 ? 'up' : e.neg.indexOf(x) >= 0 ? 'dn' : 'ta'; };
+  h += '<div class="lista">' + (l.length ? l.map(function (g) {
+    var ok = g.osszkep === 'inkább jó' ? 'up' : g.osszkep === 'inkább rossz' ? 'dn' : 'ta';
+    var db = e.lista.filter(function (x) { return g.cnt[x]; });
+    var osszes = db.reduce(function (s, x) { return s + g.cnt[x]; }, 0);
+    return '<div class="doboz"><div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><b>' + esc(g.nev) + '</b>' +
+      '<div class="halv">' + (g.tervben ? 'tervben' : 'nincs a tervben') + ' · ' + g.db + ' értékelt hét' + (g.ut ? ' · utolsó: ' + esc(g.ut) + ' (' + rovidDatum(g.utHet).slice(3) + ')' : '') + '</div>' +
+      (g.most ? '<div class="halv">e heti Infó: <b style="color:var(--tx)">' + esc(g.most) + '</b></div>' : '') + '</div>' +
+      '<span class="chip ' + ok + '" style="flex:none">' + esc(g.osszkep) + '</span></div>' +
+      (osszes ? '<div class="ertsav">' + db.map(function (x) { return '<i class="' + szin(x) + '" style="flex:' + g.cnt[x] + '"></i>'; }).join('') + '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + db.map(function (x) { return '<span class="chip ' + szin(x) + '">' + esc(x) + ' ' + g.cnt[x] + '</span>'; }).join('') + '</div>' : '') + '</div>';
+  }).join('') : '<div class="ures">Nincs ilyen gyakorlat.</div>') + '</div>';
+  h += '<div class="halv" style="padding:6px 4px 12px">Összkép: jó gyakorlat + kedvenc szemben a nehéz a teremben + fájdalom + rossz gép értékelésekkel (mint a táblázat összesítője). Az értékelések hétváltáskor kerülnek a naplóba.</div>';
+  return h;
+}
+
 function nezetHaladas() {
   osszBetolt(); tortenetBetolt();
   var o = S.ossz, h = fejlec('Heti összegzés', S.het ? String(S.het.fejlec || '').split('·')[0].trim() + ' · ' + (S.het.het || '').slice(5).replace('-', '.') + '. hét' : '');
@@ -956,6 +1050,7 @@ function nezetHaladas() {
       var v = x.suly, mag = v === null || v === undefined ? 0 : (mx === mn ? 60 : 20 + (v - mn) / (mx - mn) * 60);
       return '<div><span class="' + (i === tr.length - 1 ? 'ac' : 'halv') + '">' + (v === null || v === undefined ? '–' : szam(v)) + '</span><i style="height:' + mag + 'px" class="' + (i === tr.length - 1 ? 'ak' : '') + '"></i><span class="halv">' + x.het.slice(5).replace('-', '.') + '.</span></div>';
     }).join('') + '</div></div></div>';
+  h += e3Linkek();
   h += kaloriaBlokk(o);
   h += prBlokk();
   h += '<div class="blokk"><div class="cimke">Napok összesítője (kg × ism.: tény / cél)</div><div class="doboz" style="display:flex;flex-direction:column;gap:6px">' +
@@ -978,6 +1073,8 @@ function render() {
   else if (r[0] === 'beallitas') h = nezetBeallitas();
   else if (r[0] === 'bevitel') h = nezetBevitel();
   else if (r[0] === 'haladas') h = nezetHaladas();
+  else if (r[0] === 'trendek') h = nezetTrendek();
+  else if (r[0] === 'ertekeles') h = nezetErtekeles();
   else if (r[0] === 'fejlodes') h = nezetFejlodes(decodeURIComponent(r.slice(1).join('/')));
   else if (r[0] === 'terv') h = r[1] === 'g' ? nezetTervGyak(Number(r[2]), r[3] === 'uj' ? 'uj' : Number(r[3]))
     : r[1] === 'nap' ? nezetTervNap(r[2] === 'uj' ? 'uj' : Number(r[2])) : nezetTerv();
@@ -986,7 +1083,7 @@ function render() {
   $('#app').innerHTML = h; render.utolso = location.hash;
   if (ugyanaz) window.scrollTo(0, gorg); else window.scrollTo(0, 0);
   document.querySelectorAll('.nav a').forEach(function (a) {
-    var k = a.getAttribute('data-nav'); a.className = (k === r[0] || (k === 'ma' && r[0] === 'gy') || (k === 'haladas' && r[0] === 'fejlodes')) ? 'akt' : ''; });
+    var k = a.getAttribute('data-nav'); a.className = (k === r[0] || (k === 'ma' && r[0] === 'gy') || (k === 'haladas' && /^(fejlodes|trendek|ertekeles)$/.test(r[0]))) ? 'akt' : ''; });
   allapotJelzo(); hibaMutat();
   ebrenTart(r[0] === 'gy');
 }

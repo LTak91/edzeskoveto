@@ -168,3 +168,10 @@ button.chip { border: 0; }
 .makrosor button { height: 44px; border: 0; border-radius: 12px; background: var(--s2); color: var(--tx); font-size: 22px; }
 .makrosor input { height: 44px; min-width: 0; border-radius: 12px; border: 1px solid var(--s2); background: var(--s1); color: var(--tx); text-align: center; font-size: 18px; font-weight: 600; }
 .mezo input[type=date] { min-height: 48px; border-radius: 14px; border: 1px solid var(--s2); background: var(--s1); color: var(--tx); padding: 0 12px; font-size: 16px; }
+.trendtabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.trendtabla th { text-align: right; font-weight: 600; color: #9AA3AB; padding: 4px 4px; font-size: 11px; }
+.trendtabla td { text-align: right; padding: 5px 4px; border-top: 1px solid #232931; white-space: nowrap; }
+.trendtabla th:first-child, .trendtabla td:first-child { text-align: left; }
+.trendtabla .dnt { color: #8FD694; } .trendtabla .upt { color: #F0A07F; }
+.ertsav { display: flex; gap: 2px; height: 8px; margin-top: 10px; border-radius: 4px; overflow: hidden; }
+.ertsav i { display: block; } .ertsav i.up { background: #8FD694; } .ertsav i.dn { background: #F0A07F; } .ertsav i.ta { background: #4A535C; }

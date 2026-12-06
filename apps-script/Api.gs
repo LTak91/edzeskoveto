@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.0 (2026-12-06) – E2: beállítások, aktuális hét újraszámolása, utolsó hétváltás visszavonása
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.1 (2026-12-06) – E3: hosszú távú heti trendek, gyakorlat-értékelés összesítése
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '2.0';
+var API_VERZIO = '2.1';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -66,6 +66,8 @@ function feldolgoz_(d) {
       case 'allapot': return irasZarral_(ss, d, irAllapot_);
       case 'napi': return irasZarral_(ss, d, irNapi_);
       case 'cel': return irasZarral_(ss, d, irCel_);
+      case 'trendek': return { ok: true, trendek: trendekJson_(ss) };
+      case 'ertekeles': return { ok: true, ertekeles: ertekelesJson_(ss) };
       case 'beallitasok': return { ok: true, beallitasok: beallitasokJson_(ss) };
       case 'beallitasIr': return irasZarral_(ss, d, irBeallitas_);
       case 'ujraszamolas': var uj = irasZarral_(ss, d, ujraszamolas_); if (uj.ok) uj.het = hetJson_(ss); return uj;
@@ -589,4 +591,53 @@ function visszavonasApi_(ss, d) {
   var het = visszavonas_(ss);
   if (!het) throw new Error('nincs visszavonható hétváltás (nincs archivált előző hét)');
   return { het: ymd_(het) };
+}
+
+// ---------------------------------------------------------------- E3: hosszú távú trendek, értékelés (v2.1)
+/** Az összes hét: átlagsúly, átlag kcal, átlag lépés, mérések (Napi lap) + edzésnapok, sorozatok, volumen (Napló). */
+function trendekJson_(ss) {
+  var hetek = {}, uj = function (k) { return hetek[k] || (hetek[k] = { het: k, suly: [], kcal: [], lepes: [], napok: {}, sorozat: 0, vol: 0 }); };
+  var napi = ss.getSheetByName(LAP.NAPI), n = napi.getLastRow();
+  if (n >= 2) napi.getRange(2, 1, n - 1, 10).getValues().forEach(function (x) {
+    if (!(x[0] instanceof Date)) return;
+    var o = uj(ymd_(hetfo_(x[0])));
+    if (szamV_(x[1]) !== null) o.suly.push(szamV_(x[1]));
+    if (szamV_(x[9]) !== null) o.kcal.push(szamV_(x[9]));
+    if (szamV_(x[5]) !== null) o.lepes.push(szamV_(x[5]));
+  });
+  var nl = ss.getSheetByName(LAP.NAPLO), un = utolsoAdatsor_(nl);
+  if (un >= 2) nl.getRange(2, 1, un - 1, 8).getValues().forEach(function (r) {
+    if (!(r[0] instanceof Date) || r[5] === '' || r[5] === null) return;
+    var o = uj(ymd_(hetfo_(r[0])));
+    o.napok[ymd_(r[0])] = 1; o.sorozat++; o.vol += (szamV_(r[4]) || 0) * (szamV_(r[5]) || 0);
+    if (String(r[7]).indexOf('DELOAD') >= 0) o.deload = true;
+  });
+  var atl = function (a, t) { return a.length ? Math.round(a.reduce(function (s, x) { return s + x; }, 0) / a.length * t) / t : null; };
+  return Object.keys(hetek).sort().map(function (k) {
+    var o = hetek[k];
+    return { het: k, suly: atl(o.suly, 100), kcal: atl(o.kcal, 1), lepes: atl(o.lepes, 1), meres: o.suly.length,
+      edzes: Object.keys(o.napok).length, sorozat: o.sorozat, vol: Math.round(o.vol), deload: !!o.deload };
+  }).filter(function (o) { return o.suly !== null || o.kcal !== null || o.edzes; });
+}
+
+/** Gyakorlatonként az Infó értékelések (Gyakorlat-értékelés lap A–C), ugyanazzal az összképpel, mint a táblázat összesítője. */
+function ertekelesJson_(ss) {
+  var sh = ss.getSheetByName(LAP.ERTEKELES), gy = {}, poz = ['jó gyakorlat', 'kedvenc'], neg = ['nehéz a teremben', 'fájdalom', 'rossz gép'];
+  if (sh && utolsoAdatsor_(sh) >= 2) sh.getRange(2, 1, utolsoAdatsor_(sh) - 1, 3).getValues().forEach(function (r) {
+    if (!r[1] || !r[2]) return;
+    var g = gy[r[1]] || (gy[r[1]] = { nev: String(r[1]), db: 0, cnt: {}, ut: '', utHet: null });
+    g.db++; g.cnt[r[2]] = (g.cnt[r[2]] || 0) + 1;
+    if (!g.utHet || (r[0] instanceof Date && r[0] >= g.utHet)) { g.utHet = r[0]; g.ut = String(r[2]); }
+  });
+  var most = {}, terv = {}, shE = ss.getSheetByName(LAP.EDZES);
+  if (shE) shE.getRange(1, 1, shE.getLastRow(), 14).getValues().forEach(function (r) {
+    if (r[11] === 'S') { terv[r[12]] = 1; if (r[13] === 1 && r[1]) most[r[12]] = String(r[1]); }
+  });
+  Object.keys(terv).forEach(function (n) { if (!gy[n]) gy[n] = { nev: n, db: 0, cnt: {}, ut: '', utHet: null }; });
+  return { lista: INFO_LISTA, poz: poz, neg: neg, gyakorlatok: Object.keys(gy).sort().map(function (n) {
+    var g = gy[n], p = 0, q = 0;
+    poz.forEach(function (x) { p += g.cnt[x] || 0; }); neg.forEach(function (x) { q += g.cnt[x] || 0; });
+    return { nev: n, tervben: !!terv[n], most: most[n] || '', db: g.db, cnt: g.cnt, ut: g.ut, utHet: g.utHet instanceof Date ? ymd_(g.utHet) : '',
+      osszkep: p > q ? 'inkább jó' : q > p ? 'inkább rossz' : p + q ? 'vegyes' : 'semleges' };
+  }) };
 }
