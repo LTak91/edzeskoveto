@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.3 (2026-12-06) – programhét / program hossza; E5 kiszolgálás
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.4 (2026-12-06) – hiányzó nevesített beállítás-tartomány pótlása mentéskor
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '2.3';
+var API_VERZIO = '2.4';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -563,7 +563,7 @@ function irBeallitas_(ss, d) {
   var b = BEALLITASOK.filter(function (x) { return x[0] === d.kulcs; })[0];
   if (!b) throw new Error('ismeretlen beállítás: ' + d.kulcs);
   if (BEALL_NEM_SZERK[d.kulcs]) throw new Error(b[1] + ': ' + BEALL_NEM_SZERK[d.kulcs]);
-  var r = ss.getRangeByName(d.kulcs), v = d.ertek;
+  var r = beallitasTartomany_(ss, b), v = d.ertek;
   if (d.kulcs === 'PROGRAM_KEZDET') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) throw new Error('dátum: ÉÉÉÉ-HH-NN');
     v = new Date(v + 'T12:00:00');
@@ -684,4 +684,21 @@ function programInfo_(fejlec, hetfo) {
   if (!kd && ph && hetfo) { kd = new Date(hetfo + 'T12:00:00'); kd.setDate(kd.getDate() - 7 * (ph - 1)); }
   var veg = kd ? new Date(kd) : null; if (veg) veg.setDate(veg.getDate() + 7 * hossz - 1);
   return { het: ph, hossz: hossz, kezdet: kd ? ymd_(kd) : '', veg: veg ? ymd_(veg) : '' };
+}
+
+/** A beállítás nevesített tartománya; ha hiányzik (régebbi táblában később bevezetett beállítás), a Beállítások lapon
+ *  megkeresi a sort a megnevezés alapján, vagy új sort vesz fel, és létrehozza a nevesített tartományt. */
+function beallitasTartomany_(ss, b) {
+  var r = ss.getRangeByName(b[0]); if (r) return r;
+  var sh = ss.getSheetByName(LAP.BEALLITASOK); if (!sh) throw new Error('nincs Beállítások lap');
+  var n = Math.max(sh.getLastRow(), 4), a = sh.getRange(1, 1, n, 1).getValues(), sor = 0;
+  for (var i = 4; i < a.length; i++) if (String(a[i][0]).trim() === b[1]) { sor = i + 1; break; }
+  if (!sor) {
+    sor = n + 1;
+    sh.getRange(sor, 1).setValue(b[1]); sh.getRange(sor, 3).setValue(b[3] || '');
+    if (b[2] !== null && b[2] !== undefined && !(typeof b[2] === 'string' && (b[2] === 'MA' || b[2].charAt(0) === '='))) sh.getRange(sor, 2).setValue(b[2]);
+    sh.getRange(sor, 2).setBackground('#fff2cc');
+  }
+  ss.setNamedRange(b[0], sh.getRange(sor, 2));
+  return ss.getRangeByName(b[0]);
 }
