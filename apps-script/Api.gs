@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.8 (2026-12-06) – gyakorlatonkénti fejlődés és PR-ek a Naplóból
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v1.9 (2026-12-06) – E1: heti kalóriajavaslat, heti makrócél módosítása
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '1.8';
+var API_VERZIO = '1.9';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -65,6 +65,7 @@ function feldolgoz_(d) {
       case 'nehezseg': return irasZarral_(ss, d, irNehezseg_);
       case 'allapot': return irasZarral_(ss, d, irAllapot_);
       case 'napi': return irasZarral_(ss, d, irNapi_);
+      case 'cel': return irasZarral_(ss, d, irCel_);
       case 'terv': return { ok: true, terv: tervJson_(ss) };
       case 'tortenet': return { ok: true, tortenet: tortenetJson_(ss) };
       case 'tervMentes': var tm = irasZarral_(ss, d, irTerv_); if (tm.ok) tm.terv = tervJson_(ss); return tm;
@@ -279,11 +280,33 @@ function napJson_(ss, datum) {
   return { datum: datum, ch: szamV_(r[3]), feh: szamV_(r[4]), zsir: szamV_(r[5]), macro: String(r[6] || ''),
     kcal: szamV_(r[7]), suly: szamV_(r[8]), lepes: szamV_(r[10]), edzes: String(r[11] || ''),
     fajta: String(r[12] || ''), cardio: String(r[13] || ''), info: String(r[14] || ''),
-    cel: { ch: szamV_(celSor[0]) || beallitas_('CEL_CH'), feh: szamV_(celSor[1]) || beallitas_('CEL_FEH'),
-      zsir: szamV_(celSor[2]) || beallitas_('CEL_ZSIR'),
-      lepes: beallitas_('CEL_LEPES'), kcal: beallitas_('CEL_KCAL') },
+    cel: hetCel_(celSor),
     tenyezok: { ch: beallitas_('F_CH') || 4.1, feh: beallitas_('F_FEH') || 4.1, zsir: beallitas_('F_ZSIR') || 9.1 },
     sulyok: sulyok, fajtak: fajtaLista_(ss) };
+}
+
+/** A hét makrócélja (üres Cél sor esetén a Beállítások értékei), kalóriával. */
+function hetCel_(celSor) {
+  var c = { ch: szamV_(celSor[0]) || beallitas_('CEL_CH'), feh: szamV_(celSor[1]) || beallitas_('CEL_FEH'),
+    zsir: szamV_(celSor[2]) || beallitas_('CEL_ZSIR'), lepes: beallitas_('CEL_LEPES') };
+  c.kcal = Math.round(c.ch * (beallitas_('F_CH') || 4.1) + c.feh * (beallitas_('F_FEH') || 4.1) + c.zsir * (beallitas_('F_ZSIR') || 9.1));
+  return c;
+}
+function hetCelOlvas_(ss, datum) {
+  var h = napiSor_(ss, datum), r0 = 7 + Math.floor((h.sor - 7) / 10) * 10;
+  return hetCel_(h.sh.getRange(r0 + 9, 4, 1, 3).getValues()[0]);
+}
+
+/** Makrócél (CH, fehérje, zsír g) az adott naptól kezdődő héttől a negyedév végéig (a korábbi hetek célja nem változik). */
+function irCel_(ss, d) {
+  var ch = Number(d.ch), feh = Number(d.feh), zsir = Number(d.zsir);
+  if (![ch, feh, zsir].every(function (x) { return x >= 0 && x <= 1000; })) throw new Error('hibás makrócél');
+  var h = napiSor_(ss, d.datum), r0 = 7 + Math.floor((h.sor - 7) / 10) * 10, utolso = h.sh.getLastRow(), db = 0;
+  for (var r = r0; r + 9 <= utolso; r += 10) {
+    if (!(h.sh.getRange(r + 1, 2).getValue() instanceof Date)) break;      // a hét első napja: ha nincs, vége a heteknek
+    h.sh.getRange(r + 9, 4, 1, 3).setValues([[ch, feh, zsir]]); db++;
+  }
+  return { hetek: db };
 }
 
 function irNapi_(ss, d) {
@@ -334,7 +357,14 @@ function osszegzesJson_(ss) {
   if (un >= 2) nl.getRange(2, 1, un - 1, 6).getValues().forEach(function (r) {
     if (r[0] instanceof Date && ymd_(hetfo_(r[0])) === ymd_(hetfo_(eh))) elozo += (szamV_(r[4]) || 0) * (szamV_(r[5]) || 0);
   });
-  return { het: het.het, fejlec: het.fejlec, edzesKesz: kesz, edzesOssz: het.napok.length, trend: trend,
+  // kalóriajavaslat (mint a Heti lap): az utolsó lezárt hét átlagsúlya az előzőhöz képest
+  var a = trend[3].suly, b = trend[2].suly, ds = a !== null && b !== null ? Math.round((a - b) * 100) / 100 : null;
+  var hl = Number(beallitas_('HATAR_LASSU')), hg = Number(beallitas_('HATAR_GYORS')), kl = Number(beallitas_('KCAL_LEPES')) || 100;
+  var kaloria = { delta: ds, het: trend[3].het, elozo: trend[2].het, hatarLassu: hl, hatarGyors: hg, lepes: kl,
+    javaslat: ds === null ? null : ds > hl ? -kl : ds < hg ? kl : 0 };
+  var cel = null; try { cel = hetCelOlvas_(ss, het.het); } catch (e) { cel = null; }
+  return { het: het.het, fejlec: het.fejlec, edzesKesz: kesz, edzesOssz: het.napok.length, trend: trend, kaloria: kaloria, cel: cel,
+    tenyezok: { ch: beallitas_('F_CH') || 4.1, feh: beallitas_('F_FEH') || 4.1, zsir: beallitas_('F_ZSIR') || 9.1 },
     volumen: { most: Math.round(most), elozo: Math.round(elozo) }, celKcal: beallitas_('CEL_KCAL'),
     valtozasok: valtozas, napiOsszesitok: het.napok.map(function (x) { return { cim: x.cim, o: x.osszesito }; }) };
 }

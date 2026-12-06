@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.5.0';
+var APP_VERZIO = '0.6.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -77,7 +77,7 @@ function szinkron() {
       S.sor.shift(); hibaUzenet('a szerver nem mentette (' + ((r && r.hiba) || 'ismeretlen') + ')');
     }
     ment('sor', S.sor);
-    if (S.sor.length) szinkron(); else { allapotJelzo(); var ba = $('#bev-allapot'); if (ba) ba.textContent = bevAllapot(S.napi[S.bevNap]); var ta = $('#terv-allapot'); if (ta && S.terv) ta.innerHTML = tervAllapot(); frissit(); }
+    if (S.sor.length) szinkron(); else { allapotJelzo(); var ba = $('#bev-allapot'); if (ba) ba.textContent = bevAllapot(S.napi[S.bevNap]); var ta = $('#terv-allapot'); if (ta && S.terv) ta.innerHTML = tervAllapot(); var ca = $('#cel-allapot'); if (ca) ca.textContent = celAllapot(); frissit(); }
   }).catch(function () {
     S.szinkronban = false; allapotJelzo();
     clearTimeout(ujraproba); ujraproba = setTimeout(szinkron, 20000);
@@ -685,7 +685,9 @@ function osszBetolt() {
   osszBetolt.fut = true; betoltve.ossz = Date.now();
   apiGet('osszegzes').then(function (r) {
     osszBetolt.fut = false;
-    if (r.ok) { S.ossz = r.osszegzes; ment('ossz', S.ossz); if (/^#\/haladas/.test(location.hash)) render(); }
+    if (r.ok) { S.ossz = r.osszegzes; ment('ossz', S.ossz);
+      if (!S.sor.some(function (o) { return o.a === 'cel'; })) S.celSzerk = null;
+      if (/^#\/haladas/.test(location.hash) && !szerkesztes()) render(); }
     else hibaUzenet(r.hiba);
   }).catch(function () { osszBetolt.fut = false; });
 }
@@ -805,6 +807,59 @@ function fejlGrafikon(ed, m, mk) {
 }
 function fejlPont(i) { S.fejlPont = i; render(); }
 
+
+// ------------------------------------------------------------------ E1: heti kalóriajavaslat és makrócél
+function celKcalSzamit(c, t) { t = t || { ch: 4.1, feh: 4.1, zsir: 9.1 }; return Math.round((c.ch || 0) * t.ch + (c.feh || 0) * t.feh + (c.zsir || 0) * t.zsir); }
+function kaloriaBlokk(o) {
+  var k = o.kaloria, c = o.cel, t = o.tenyezok;
+  if (!k && !c) return '';
+  var h = '<div class="blokk"><div class="cimke">Kalória és makrócél</div><div class="doboz" style="display:flex;flex-direction:column;gap:12px">';
+  if (k) {
+    var cl = k.javaslat === null ? 'ta' : k.javaslat < 0 ? 'dn' : k.javaslat > 0 ? 'up' : 'ac';
+    var szoveg = k.javaslat === null ? 'nincs elég mérés' : k.javaslat === 0 ? 'tartsd' : (k.javaslat > 0 ? '+' : '−') + Math.abs(k.javaslat) + ' kcal';
+    h += '<div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>Heti javaslat</b><div class="halv">' +
+      (k.delta === null ? 'két lezárt hét átlagsúlya kell hozzá' : 'súlyváltozás ' + (k.delta > 0 ? '+' : '') + szam(k.delta) + ' kg (' + rovidDatum(k.elozo).slice(3) + ' → ' + rovidDatum(k.het).slice(3) + ')') +
+      '</div><div class="halv">határok: ' + szam(k.hatarGyors) + ' és ' + szam(k.hatarLassu) + ' kg/hét között tartsd</div></div>' +
+      '<span class="chip ' + cl + '" style="font-size:15px">' + szoveg + '</span></div>';
+    if (k.javaslat && c) {
+      var dg = Math.round(k.javaslat / (t ? t.ch : 4.1));
+      h += '<button class="gomb masod" onclick="celJavaslat(' + dg + ')">Alkalmazás: szénhidrát ' + (dg > 0 ? '+' : '−') + Math.abs(dg) + ' g</button>';
+    }
+  }
+  if (c) {
+    var szerk = S.celSzerk && S.celSzerk.het === o.het ? S.celSzerk : (S.celSzerk = { het: o.het, ch: c.ch, feh: c.feh, zsir: c.zsir });
+    h += '<div><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Napi makrócél</b><span class="num"><b>' + celKcalSzamit(szerk, t) + '</b> <span class="halv">kcal</span></span></div>' +
+      '<div class="halv" style="margin-bottom:8px">ettől a héttől (' + rovidDatum(o.het).slice(3) + ') a negyedév végéig</div>' +
+      '<div class="leptetok" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
+      [['ch', 'Szénhidrát (g)'], ['feh', 'Fehérje (g)'], ['zsir', 'Zsír (g)']].map(function (m) {
+        return '<div class="lepteto"><label>' + m[1] + '</label><div><button aria-label="' + m[1] + ' csökkentése" onclick="celLep(\'' + m[0] + '\',-5)">−</button>' +
+          '<input class="num" inputmode="numeric" value="' + szam(szerk[m[0]]) + '" onchange="celIr(\'' + m[0] + '\',this.value)" aria-label="' + m[1] + '">' +
+          '<button aria-label="' + m[1] + ' növelése" onclick="celLep(\'' + m[0] + '\',5)">+</button></div></div>';
+      }).join('') + '</div><div class="halv" id="cel-allapot" style="text-align:center;margin-top:6px">' + celAllapot() + '</div></div>';
+  }
+  return h + '</div></div>';
+}
+function celAllapot() {
+  if (S.sor.some(function (o) { return o.a === 'cel'; })) return 'Mentve a telefonon, küldésre vár…';
+  return S.celSzerk && S.celSzerk._mentve ? 'Mentve ✓' : 'A módosítás automatikusan mentődik.';
+}
+var celIdozito = null;
+function celMent() {
+  var c = S.celSzerk; c._mentve = true;
+  if (S.ossz && S.ossz.cel) { S.ossz.cel.ch = c.ch; S.ossz.cel.feh = c.feh; S.ossz.cel.zsir = c.zsir; S.ossz.cel.kcal = celKcalSzamit(c, S.ossz.tenyezok); ment('ossz', S.ossz); }
+  Object.keys(S.napi).forEach(function (d) { var n = S.napi[d]; if (d >= c.het && n && n.cel) { n.cel.ch = c.ch; n.cel.feh = c.feh; n.cel.zsir = c.zsir; n.cel.kcal = celKcalSzamit(c, n.tenyezok); } });
+  ment('napi', S.napi);
+  clearTimeout(celIdozito);
+  celIdozito = setTimeout(function () {
+    S.sor = S.sor.filter(function (o, i) { return o.a !== 'cel' || (i === 0 && S.szinkronban); });
+    sorba({ a: 'cel', datum: c.het, ch: c.ch, feh: c.feh, zsir: c.zsir });
+    var el = $('#cel-allapot'); if (el) el.textContent = celAllapot();
+  }, 800);
+}
+function celLep(k, d) { var c = S.celSzerk; c[k] = Math.max(0, Math.round((Number(c[k]) || 0) + d)); celMent(); render(); }
+function celIr(k, v) { var x = Number(String(v).replace(',', '.')); if (isNaN(x) || x < 0) { hibaUzenet('nem szám: ' + v); return; } S.celSzerk[k] = Math.round(x); celMent(); if (!szerkesztes()) render(); }
+function celJavaslat(dg) { var c = S.celSzerk; if (!c) return; c.ch = Math.max(0, Math.round(c.ch + dg)); celMent(); render(); }
+
 function nezetHaladas() {
   osszBetolt(); tortenetBetolt();
   var o = S.ossz, h = fejlec('Heti összegzés', S.het ? String(S.het.fejlec || '').split('·')[0].trim() + ' · ' + (S.het.het || '').slice(5).replace('-', '.') + '. hét' : '');
@@ -827,6 +882,7 @@ function nezetHaladas() {
       var v = x.suly, mag = v === null || v === undefined ? 0 : (mx === mn ? 60 : 20 + (v - mn) / (mx - mn) * 60);
       return '<div><span class="' + (i === tr.length - 1 ? 'ac' : 'halv') + '">' + (v === null || v === undefined ? '–' : szam(v)) + '</span><i style="height:' + mag + 'px" class="' + (i === tr.length - 1 ? 'ak' : '') + '"></i><span class="halv">' + x.het.slice(5).replace('-', '.') + '.</span></div>';
     }).join('') + '</div></div></div>';
+  h += kaloriaBlokk(o);
   h += prBlokk();
   h += '<div class="blokk"><div class="cimke">Napok összesítője (kg × ism.: tény / cél)</div><div class="doboz" style="display:flex;flex-direction:column;gap:6px">' +
     (o.napiOsszesitok || []).map(function (x) { var q = x.o || {};
