@@ -179,3 +179,7 @@ button.chip { border: 0; }
 .tarcsasor i { display: block; width: 12px; border-radius: 3px; }
 .tarcsasor i.rudveg { width: 34px; height: 10px; background: #8A929A; border-radius: 3px 0 0 3px; }
 .tarcsasor i.rudvege { width: 18px; height: 10px; background: #8A929A; border-radius: 0 3px 3px 0; }
+.chip.pr { background: #3A2E0A; color: #F4C542; font-weight: 700; }
+.prbanner { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 4px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(135deg, #3A2E0A, #2A2410); border: 1.5px solid #F4C542; color: #F4E3A8; }
+.prbanner b { color: #F4C542; font-size: 17px; }
+.progsav { height: 8px; border-radius: 4px; background: var(--s2); overflow: hidden; } .progsav i { display: block; height: 100%; background: var(--ac); border-radius: 4px; }

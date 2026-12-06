@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.9.0';
+var APP_VERZIO = '0.10.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -151,7 +151,7 @@ function nezetNap() {
       '<b>' + esc(x.cim.charAt(0)) + '</b><span>' + (tenyDatum(x) ? esc(tenyDatum(x).slice(5).replace('-', '.')) + '.' : '–') + '</span></button>';
   }).join('') + '</div>';
   h += '<div class="blokk" style="margin-top:8px"><div class="chipek">' +
-    '<span class="chip">' + esc(String(S.het.fejlec || '').split('·')[0].trim()) + '</span>' +
+    '<span class="chip">' + esc(programSzoveg()) + '</span>' +
     (S.het.deload ? '<span class="chip dn">Deload hét</span>' : '') +
     '<span class="chip ac">' + keszDb + ' / ' + n.gyakorlatok.length + ' kész</span>' +
     (n.allapot ? '<span class="chip">' + esc(n.allapot.trim()) + '</span>' : '') + '</div></div>';
@@ -176,6 +176,7 @@ function nezetNap() {
 }
 
 function nezetGyakorlat(ni, gi) {
+  tortenetBetolt();
   var n = napok()[ni], g = n && n.gyakorlatok[gi];
   if (!g) { location.hash = '#/ma'; return ''; }
   if (!S.akt || S.akt.ni !== ni || S.akt.gi !== gi) {
@@ -188,13 +189,15 @@ function nezetGyakorlat(ni, gi) {
     (g.cimke ? '<span class="chip ' + cimkeOsztaly(g.cimke) + '">' + esc(g.cimke) + '</span>' : '') +
     '<span class="chip">' + esc(g.tartomany || '') + ' · ' + g.sorozatok.length + ' sorozat</span>' +
     '<span class="chip">pihenő ' + (pihenoMp(g) / 60).toString().replace('.', ',') + ' perc</span></div></div>';
+  if (S.prUzenet && S.prUzenet.nev === g.nev && Date.now() - S.prUzenet.ido < 120000)
+    h += '<div class="prbanner"><b>Új rekord!</b><span>' + esc(S.prUzenet.szoveg) + '</span></div>';
   h += '<div class="sorok">' + g.sorozatok.map(function (s, si) {
     if (si === S.akt.si) return aktivKartya(g, s, si);
     var kesz = s.eredmeny.ism !== null, j = sorJel(s);
     var ert = kesz ? szam(s.eredmeny.suly === null ? s.cel.suly : s.eredmeny.suly) + ' kg × ' + szam(s.eredmeny.ism) : 'cél ' + szam(s.cel.suly) + ' kg × ' + szam(s.cel.ism);
     return '<button class="sor ' + (kesz ? 'kesz' : '') + '" onclick="S.akt.si=' + si + ';aktErtek(aktGy());render()">' +
       '<span class="jel">' + (kesz ? '✓' : si + 1) + '</span><span class="mi">' + (si + 1) + '. sorozat</span>' +
-      '<span class="ert num">' + ert + '</span><span class="rpe">' + (kesz && s.eredmeny.rpe !== null ? 'RPE ' + szam(s.eredmeny.rpe) : '') + '</span>' +
+      '<span class="ert num">' + ert + (s.pr ? ' <span class="chip pr">PR</span>' : '') + '</span><span class="rpe">' + (kesz && s.eredmeny.rpe !== null ? 'RPE ' + szam(s.eredmeny.rpe) : '') + '</span>' +
       '<span class="ny ' + (j === '▲' ? 'up' : j === '▼' ? 'dn' : '') + '">' + j + '</span></button>';
   }).join('') + '</div>';
   var il = (S.het.listak && S.het.listak.info) || [];
@@ -232,7 +235,7 @@ function aktivKartya(g, s, si) {
     '<span class="num">cél: ' + szam(s.cel.suly) + ' kg × ' + szam(s.cel.ism) + ' · RPE ' + szam(s.cel.rpe) + '</span></div>' +
     '<div class="leptetok">' +
     lepteto('Súly (kg) · ±' + szam(gyLepes(g)), 'suly', S.akt.suly, gyLepes(g)) + lepteto('Ismétlés', 'ism', S.akt.ism, 1) + '</div>' +
-    tarcsaPanel(g) +
+    prTipp(g) + tarcsaPanel(g) +
     '<div><div class="cimke" style="margin-top:0">RPE – mennyire volt nehéz? (10 = nem ment volna több)</div>' +
     '<div class="szeg rpek">' + RPE_LISTA.map(function (r) {
       return '<button aria-pressed="' + (Number(S.akt.rpe) === r) + '" onclick="S.akt.rpe=' + r + ';render()">' + szam(r) + '</button>';
@@ -288,12 +291,82 @@ function lepteto(fel, k, v, lep) {
 function lep(k, d) { var v = Number(S.akt[k]) || 0; S.akt[k] = Math.max(0, Math.round((v + d) * 100) / 100); render(); }
 function beir(k, v) { var n = Number(String(v).replace(',', '.')); if (!isNaN(n)) S.akt[k] = n; if (k === 'suly' && S.tarcsaNyit) setTimeout(function () { if (!szerkesztes()) render(); }, 0); }
 
+
+// ------------------------------------------------------------------ programhét X/Y
+function programSzoveg() {
+  var p = S.het && S.het.program;
+  if (p && p.het) return 'Programhét ' + p.het + '/' + p.hossz;
+  return String((S.het && S.het.fejlec) || '').split('·')[0].trim();
+}
+function programSav() {
+  var p = S.het && S.het.program; if (!p || !p.het || !p.hossz) return '';
+  var szaz = Math.min(100, Math.round(p.het / p.hossz * 100)), hatra = p.hossz - p.het;
+  return '<div class="blokk"><div class="doboz"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Programhét ' + p.het + ' / ' + p.hossz + '</b>' +
+    '<span class="halv">' + (hatra > 0 ? 'még ' + hatra + ' hét' : hatra === 0 ? 'utolsó hét' : (-hatra) + ' héttel túl') + (p.veg ? ' · vége: ' + rovidDatum(p.veg) : '') + '</span></div>' +
+    '<div class="progsav" style="margin-top:8px"><i style="width:' + szaz + '%"></i></div></div></div>';
+}
+
+// ------------------------------------------------------------------ E5: PR-jelzés edzés közben
+/** Eddigi rekordok egy gyakorlatra: Napló (S.tort) + a futó hét már beírt sorozatai (kivéve a most rögzítettet). */
+function prEddig(g, kiveve) {
+  var maxS = 0, maxE = 0, db = 0, t = tortGyak(g.nev);
+  if (t) t.edzesek.forEach(function (e) { if (S.het && e.d >= S.het.het) return; db++; e.s.forEach(function (x) { if (x[1] > 0) { maxS = Math.max(maxS, x[0]); maxE = Math.max(maxE, e1rm(x)); } }); });
+  napok().forEach(function (n) { n.gyakorlatok.forEach(function (y) { if (y.nev !== g.nev) return; y.sorozatok.forEach(function (x) {
+    if (x === kiveve || x.eredmeny.ism === null || !(x.eredmeny.ism > 0)) return;
+    var su = x.eredmeny.suly === null ? x.cel.suly : x.eredmeny.suly; maxS = Math.max(maxS, su || 0); maxE = Math.max(maxE, e1rm([su || 0, x.eredmeny.ism]));
+  }); }); });
+  return { suly: maxS, e1rm: maxE, van: db > 0 };
+}
+function prVizsgal(g, suly, ism, kiveve) {
+  var e = prEddig(g, kiveve); if (!e.van || !(ism > 0) || !(suly > 0)) return null;
+  if (suly > e.suly) return { tipus: 'suly', eddig: e.suly };
+  var be = e1rm([suly, ism]); if (be > e.e1rm + 0.05) return { tipus: 'e1rm', eddig: e.e1rm, most: be };
+  return null;
+}
+function prTipp(g) {
+  if (!S.tort) return '';
+  var e = prEddig(g, g.sorozatok[S.akt.si]); if (!e.van) return '';
+  var p = prVizsgal(g, Number(S.akt.suly), Number(S.akt.ism), g.sorozatok[S.akt.si]);
+  return '<div class="halv" style="margin-top:-4px">' + (p ? '<span class="chip pr">PR, ha megvan</span> ' : '') + 'eddigi max: ' + szam(e.suly) + ' kg · becsült 1RM ' + szam(e.e1rm) + ' kg</div>';
+}
+
+// ------------------------------------------------------------------ E5: pihenő hangjelzés (Web Audio, ezen a telefonon állítható)
+var hangCtx = null;
+function hangCfg() { return S.hang || (S.hang = tolt('hang', { be: true, elo: true })); }
+function hangInit() {   // felhasználói érintésre kell feloldani (iOS)
+  try { if (!hangCtx) hangCtx = new (window.AudioContext || window.webkitAudioContext)(); if (hangCtx.state === 'suspended') hangCtx.resume(); } catch (x) { hangCtx = null; }
+}
+function sipol(frek, hossz, mikor) {
+  if (!hangCtx) return;
+  var o = hangCtx.createOscillator(), g = hangCtx.createGain(), t = hangCtx.currentTime + (mikor || 0);
+  o.type = 'sine'; o.frequency.value = frek; o.connect(g); g.connect(hangCtx.destination);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + hossz);
+  o.start(t); o.stop(t + hossz + 0.02);
+}
+function hangVege() { if (!hangCfg().be) return; hangInit(); sipol(880, 0.18, 0); sipol(880, 0.18, 0.28); sipol(1320, 0.35, 0.56); }
+function hangElo() { if (!hangCfg().be || !hangCfg().elo) return; hangInit(); sipol(660, 0.12, 0); }
+function hangBeallitas() {
+  var c = hangCfg();
+  return '<div class="blokk"><div class="cimke">Pihenő hangjelzés – ezen a telefonon</div><div class="doboz" style="display:flex;flex-direction:column;gap:10px">' +
+    '<div class="szeg" style="grid-template-columns:1fr 1fr"><button aria-pressed="' + c.be + '" onclick="hangAllit(\'be\',true)">Hang be</button><button aria-pressed="' + !c.be + '" onclick="hangAllit(\'be\',false)">Hang ki</button></div>' +
+    '<div class="szeg" style="grid-template-columns:1fr 1fr"><button aria-pressed="' + c.elo + '" onclick="hangAllit(\'elo\',true)">10 mp előjelzés</button><button aria-pressed="' + !c.elo + '" onclick="hangAllit(\'elo\',false)">Csak a végén</button></div>' +
+    '<button class="gomb halk" onclick="hangInit();hangVege()">Hang kipróbálása</button>' +
+    '<div class="halv">Akkor szól, ha az app előtérben van. A némító kapcsoló bekapcsolt állásában az iPhone elnémíthatja.</div></div></div>';
+}
+function hangAllit(k, v) { var c = hangCfg(); c[k] = v; ment('hang', c); render(); }
+
 // ------------------------------------------------------------------ műveletek
 function sorozatKesz() {
   var n = napok()[S.akt.ni], g = n.gyakorlatok[S.akt.gi], si = S.akt.si, s = g.sorozatok[si];
   var inp = $('#l-suly'); if (inp) beir('suly', inp.value);
   inp = $('#l-ism'); if (inp) beir('ism', inp.value);
+  hangInit();
+  var pr = prVizsgal(g, Number(S.akt.suly), Number(S.akt.ism), s);
   s.eredmeny = { suly: S.akt.suly, ism: S.akt.ism, rpe: S.akt.rpe };
+  s.pr = pr ? pr.tipus : '';
+  S.prUzenet = pr ? { nev: g.nev, szoveg: pr.tipus === 'suly' ? 'Új súlyrekord: ' + szam(S.akt.suly) + ' kg × ' + szam(S.akt.ism) + ' (eddig ' + szam(pr.eddig) + ' kg)'
+    : 'Új becsült 1RM rekord: ' + szam(pr.most) + ' kg (eddig ' + szam(pr.eddig) + ' kg)', ido: Date.now() } : null;
+  if (pr && hangCfg().be) { sipol(1046, 0.15, 0); sipol(1318, 0.15, 0.15); sipol(1568, 0.3, 0.3); }
   ment('het', S.het);
   sorba({ a: 'sorozat', datum: n.datum, gyakorlat: g.nev, s: s.s, suly: S.akt.suly, ism: S.akt.ism, rpe: S.akt.rpe });
   var kov = g.sorozatok.findIndex(function (x) { return x.eredmeny.ism === null; });
@@ -337,7 +410,8 @@ function pihenoRajz() {
       '<span class="fel">' + (vege ? 'Mehet! ' : 'Pihenő · ') + esc(S.pih.fel) + '</span>' +
       (vege ? '' : '<button onclick="S.pih.veg+=30000;ment(\'pih\',S.pih)">+30</button>') +
       '<button onclick="S.pih=null;ment(\'pih\',null);pihenoRajz()">' + (vege ? 'OK' : 'Kihagy') + '</button>';
-    if (vege && !S.pih.jelzett) { S.pih.jelzett = true; if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
+    if (!vege && m <= 10 && m > 0 && !S.pih.elojelzett) { S.pih.elojelzett = true; hangElo(); }
+    if (vege && !S.pih.jelzett) { S.pih.jelzett = true; hangVege(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
     if (m < -300) { S.pih = null; ment('pih', null); el.hidden = true; document.body.classList.remove('pihen'); clearInterval(pihTimer); }
   };
   el.hidden = false; tick(); pihTimer = setInterval(tick, 1000);
@@ -358,7 +432,7 @@ function nezetBeallitas() {
     '<div class="also" style="padding-left:0;padding-right:0"><button class="gomb halk" onclick="szinkron();frissit(true)">Szinkron és frissítés most</button>' +
     (S.hibak.length ? '<button class="gomb halk" onclick="S.hibak=[];ment(\'hibak\',[]);render()">Hibalista törlése</button>' : '') +
     '</div></div>';
-  h += programBeallitasok() + tarcsaBeallitas() + hetMuveletek();
+  h += programBeallitasok() + hangBeallitas() + tarcsaBeallitas() + hetMuveletek();
   return h;
 }
 function beallitasMent() {
@@ -1076,7 +1150,8 @@ function nezetErtekeles() {
 
 function nezetHaladas() {
   osszBetolt(); tortenetBetolt();
-  var o = S.ossz, h = fejlec('Heti összegzés', S.het ? String(S.het.fejlec || '').split('·')[0].trim() + ' · ' + (S.het.het || '').slice(5).replace('-', '.') + '. hét' : '');
+  var o = S.ossz, h = fejlec('Heti összegzés', S.het ? programSzoveg() + ' · ' + (S.het.het || '').slice(5).replace('-', '.') + '. hét' : '');
+  h += programSav();
   if (!o) return h + '<div class="ures">Betöltés…</div>';
   var tr = o.trend || [], most = tr[tr.length - 1] || {}, elozo = tr[tr.length - 2] || {};
   var kul = function (a, b, egys, jobbLe) { if (a === null || b === null || a === undefined || b === undefined) return '<span class="halv">nincs összevetés</span>';

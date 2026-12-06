@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.2 (2026-12-06) – E4: következő negyedév napi lapja automatikusan
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.3 (2026-12-06) – programhét / program hossza; E5 kiszolgálás
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '2.2';
+var API_VERZIO = '2.3';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -147,6 +147,7 @@ function hetJson_(ss) {
     deload: sh.getRange('L1').getValue() === true, napok: [],
     listak: { allapot: ['Elvégezve', 'Kihagyás ', 'Félbeszakadt '], nehezseg: NEHEZSEG_LISTA, info: INFO_LISTA } };
   het.fajtaDatum = fajtaDatum_(ss, het.het);
+  het.program = programInfo_(het.fejlec, het.het);
   var nap = null, gy = null, mult = multEdzes_(ss, het.het);
   for (var i = 0; i < n; i++) {
     var r = v[i], jel = r[11], sor = i + 1;
@@ -540,7 +541,10 @@ function tortenetJson_(ss) {
 var BEALL_NEM_SZERK = { CEL_KCAL: 'számított (képlet)', NAP_ELTOLAS: 'a Terv fülön állítható' };
 
 function beallitasokJson_(ss) {
-  return BEALLITASOK.map(function (b) {
+  var l = BEALLITASOK.slice(), i = l.map(function (b) { return b[0]; }).indexOf('DELOAD_GYAK');
+  l.splice(i < 0 ? l.length : i, 0, ['PROGRAM_HOSSZ', 'Program hossza (hét)', null, 'A Haladás és az Edzés fül „Programhét X/Y” kijelzéséhez']);
+  return l.map(function (b) {
+    if (b[0] === 'PROGRAM_HOSSZ') return { kulcs: b[0], nev: b[1], megj: b[3], tipus: 'szam', csakOlvas: '', ertek: programHossz_() };
     var r = ss.getRangeByName(b[0]), v = r ? r.getValue() : null;
     var tipus = b[0] === 'PROGRAM_KEZDET' ? 'datum' : b[0] === 'ARCHIV_MASOLAT' ? 'igennem' :
       b[0] === 'NAP_ELTOLAS' ? 'szoveg' : /_ARANY$/.test(b[0]) ? 'arany' : 'szam';
@@ -550,6 +554,12 @@ function beallitasokJson_(ss) {
 }
 
 function irBeallitas_(ss, d) {
+  if (d.kulcs === 'PROGRAM_HOSSZ') {
+    var ph = Math.round(Number(String(d.ertek).replace(',', '.')));
+    if (!(ph >= 1 && ph <= 104)) throw new Error('Program hossza: 1–104 hét');
+    PropertiesService.getScriptProperties().setProperty('PROGRAM_HOSSZ', String(ph));
+    return { kulcs: d.kulcs };
+  }
   var b = BEALLITASOK.filter(function (x) { return x[0] === d.kulcs; })[0];
   if (!b) throw new Error('ismeretlen beállítás: ' + d.kulcs);
   if (BEALL_NEM_SZERK[d.kulcs]) throw new Error(b[1] + ': ' + BEALL_NEM_SZERK[d.kulcs]);
@@ -659,4 +669,19 @@ function negyedevElokeszites_(ss, kenyszer) {
   lapNapiBevitel_(ss, kov.ev, kov.q);
   try { lapSorrend_(ss); } catch (x) {}
   return napiLapNev_(kov.ev, kov.q);
+}
+
+// ---------------------------------------------------------------- programhét X/Y (v2.3)
+function programHossz_() {
+  var r = SpreadsheetApp.getActive().getRangeByName('PROGRAM_HOSSZ');
+  var v = r ? Number(r.getValue()) : Number(PropertiesService.getScriptProperties().getProperty('PROGRAM_HOSSZ'));
+  return v > 0 ? v : 12;
+}
+/** {het, hossz, kezdet, veg}: a programhét az Edzés lap fejlécéből, a kezdet a Beállításokból, a vég = kezdet + hossz hét − 1 nap. */
+function programInfo_(fejlec, hetfo) {
+  var m = String(fejlec || '').match(/Programhét:\s*(\d+)/), ph = m ? Number(m[1]) : null, hossz = programHossz_();
+  var k = beallitas_('PROGRAM_KEZDET'), kd = k instanceof Date ? hetfo_(k) : null;
+  if (!kd && ph && hetfo) { kd = new Date(hetfo + 'T12:00:00'); kd.setDate(kd.getDate() - 7 * (ph - 1)); }
+  var veg = kd ? new Date(kd) : null; if (veg) veg.setDate(veg.getDate() + 7 * hossz - 1);
+  return { het: ph, hossz: hossz, kezdet: kd ? ymd_(kd) : '', veg: veg ? ymd_(veg) : '' };
 }
