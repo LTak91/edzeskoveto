@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.11.0';
+var APP_VERZIO = '0.11.1';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -437,8 +437,23 @@ function nezetBeallitas() {
   h += programBeallitasok() + hangBeallitas() + tarcsaBeallitas() + savBeallitas() + hetMuveletek();
   return h;
 }
+/** Másik táblára (pl. TESZT → éles) váltáskor a helyi gyorsítótár és az el nem küldött mentések törlődnek,
+ *  hogy a régi tábla adata ne kerülhessen át az újba. A telefonos beállítások (tárcsa, hang, sáv) megmaradnak. */
+function helyiAdatTorles() {
+  ['sor', 'hibak', 'het', 'napi', 'ossz', 'terv', 'tort', 'beall', 'trendek', 'ertekeles', 'frissitve', 'pih'].forEach(function (k) {
+    try { localStorage.removeItem('ek.' + k); } catch (e) {} });
+  S.sor = []; S.hibak = []; S.het = null; S.napi = {}; S.ossz = null; S.terv = null; S.tort = null; S.beall = null;
+  S.trendek = null; S.ertekeles = null; S.pih = null; S.nap = null; S.bevNap = null; S.akt = null; S.celSzerk = null; S.utolsoHiba = null;
+  betoltve = {};
+}
 function beallitasMent() {
-  S.cfg = { url: $('#b-url').value.trim(), key: $('#b-key').value.trim() }; ment('cfg', S.cfg);
+  var uj = { url: $('#b-url').value.trim(), key: $('#b-key').value.trim() };
+  if (S.cfg && S.cfg.url && (uj.url !== S.cfg.url || uj.key !== S.cfg.key)) {
+    if (!confirm('Másik táblára váltasz. A telefonon tárolt adatok' + (S.sor.length ? ' és ' + S.sor.length + ' el nem küldött mentés' : '') +
+      ' törlődnek, majd az új táblából töltődik be minden. Folytatod?')) return;
+    helyiAdatTorles();
+  }
+  S.cfg = uj; ment('cfg', S.cfg);
   var el = $('#b-ered'); el.textContent = 'Kapcsolódás…';
   apiGet('ping').then(function (r) {
     el.innerHTML = r.ok ? 'Kapcsolat rendben: <b>' + esc(r.tabla) + '</b> (script ' + esc(r.script) + ', API ' + esc(r.api) + (r.teszt ? ', TESZT mód' : '') + ')'
