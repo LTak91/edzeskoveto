@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.5 (2026-12-06) – E6: izomcsoport és szín a heti és a terv adatban
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.6 (2026-12-10) – fejlődés/PR: tényleges edzésnap (Napi lap edzésfajta) a terv szerinti helyett
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '2.5';
+var API_VERZIO = '2.6';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -526,9 +526,13 @@ function irKatalogusLepes_(ss, d) {
 function tortenetJson_(ss) {
   var sh = ss.getSheetByName(LAP.NAPLO), n = utolsoAdatsor_(sh), gy = {}, sorrend = [];
   if (n < 2) return [];
+  var teny = {}, napi = ss.getSheetByName(LAP.NAPI), nn = napi ? napi.getLastRow() : 0;   // hét|edzésfajta → tényleges dátum
+  if (nn >= 2) napi.getRange(2, 1, nn - 1, 8).getValues().forEach(function (x) {
+    if (x[0] instanceof Date && x[7]) teny[ymd_(hetfo_(x[0])) + '|' + String(x[7])] = ymd_(x[0]);
+  });
   sh.getRange(2, 1, n - 1, 8).getValues().forEach(function (r) {
     if (!(r[0] instanceof Date) || !r[2] || r[4] === '' || r[5] === '') return;
-    var nev = String(r[2]), d = ymd_(r[0]);
+    var nev = String(r[2]), d = teny[ymd_(hetfo_(r[0])) + '|' + String(r[1])] || ymd_(r[0]);
     if (!gy[nev]) { gy[nev] = {}; sorrend.push(nev); }
     var e = gy[nev][d] || (gy[nev][d] = { d: d, dl: String(r[7]).indexOf('DELOAD') >= 0, s: [] });
     e.s.push([szamV_(r[4]) || 0, szamV_(r[5]) || 0, r[6] === '' ? null : szamV_(r[6])]);

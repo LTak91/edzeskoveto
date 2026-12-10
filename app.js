@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.11.2';
+var APP_VERZIO = '0.11.3';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -365,7 +365,7 @@ function sorozatKesz() {
   hangInit();
   var pr = prVizsgal(g, Number(S.akt.suly), Number(S.akt.ism), s);
   s.eredmeny = { suly: S.akt.suly, ism: S.akt.ism, rpe: S.akt.rpe };
-  s.pr = pr ? pr.tipus : '';
+  s.pr = pr ? pr.tipus : ''; s.ido = ma();
   S.prUzenet = pr ? { nev: g.nev, szoveg: pr.tipus === 'suly' ? 'Új súlyrekord: ' + szam(S.akt.suly) + ' kg × ' + szam(S.akt.ism) + ' (eddig ' + szam(pr.eddig) + ' kg)'
     : 'Új becsült 1RM rekord: ' + szam(pr.most) + ' kg (eddig ' + szam(pr.eddig) + ' kg)', ido: Date.now() } : null;
   if (pr && hangCfg().be) { sipol(1046, 0.15, 0); sipol(1318, 0.15, 0.15); sipol(1568, 0.3, 0.3); }
@@ -938,7 +938,8 @@ function tortLista() {
     var s = g.sorozatok.filter(function (x) { return x.eredmeny.ism !== null && x.eredmeny.ism > 0; }).map(function (x) {
       return [x.eredmeny.suly === null ? (x.cel.suly || 0) : x.eredmeny.suly, x.eredmeny.ism, x.eredmeny.rpe]; });
     if (!s.length) return;
-    var d = n.datum || S.het.het;
+    var rogz = g.sorozatok.map(function (x) { return x.ido || ''; }).sort().pop();
+    var d = tenyDatum(n) || rogz || n.datum || S.het.het;   // tényleges nap: Bevitelben megadott edzésfajta → rögzítés napja → terv szerinti nap
     if (!(g.nev in idx)) { idx[g.nev] = l.length; l.push({ nev: g.nev, edzesek: [] }); }
     var ed = l[idx[g.nev]].edzesek;
     if (ed.some(function (e) { return e.d === d; })) return;   // már a Naplóban van
