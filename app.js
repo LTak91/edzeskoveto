@@ -3,8 +3,8 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.11.1';
-var ALAP_URL = 'https://script.google.com/macros/s/AKfycbwyljjyCzI2JKIPfEcw_Nj36A9iBuBk8eOF5XmgMxRf4QzmRl3GUerP82hOCenmL0EX/exec';
+var APP_VERZIO = '0.11.2';
+var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
@@ -929,14 +929,32 @@ function prSzamit(g) {
   }); });
   return egy ? { tipus: 1, s: egy.s, d: egy.d } : max ? { tipus: 0, s: max.s, d: max.d } : null;
 }
-function tortGyak(nev) { return (S.tort || []).filter(function (g) { return g.nev === nev; })[0] || null; }
+/** Napló (S.tort) + a futó hét már rögzített sorozatai (a Naplóba csak hétváltáskor kerülnek be). */
+function tortLista() {
+  if (!S.tort) return null;
+  var l = S.tort.map(function (g) { return { nev: g.nev, edzesek: g.edzesek.slice() }; }), idx = {};
+  l.forEach(function (g, i) { idx[g.nev] = i; });
+  if (S.het) napok().forEach(function (n) { n.gyakorlatok.forEach(function (g) {
+    var s = g.sorozatok.filter(function (x) { return x.eredmeny.ism !== null && x.eredmeny.ism > 0; }).map(function (x) {
+      return [x.eredmeny.suly === null ? (x.cel.suly || 0) : x.eredmeny.suly, x.eredmeny.ism, x.eredmeny.rpe]; });
+    if (!s.length) return;
+    var d = n.datum || S.het.het;
+    if (!(g.nev in idx)) { idx[g.nev] = l.length; l.push({ nev: g.nev, edzesek: [] }); }
+    var ed = l[idx[g.nev]].edzesek;
+    if (ed.some(function (e) { return e.d === d; })) return;   // már a Naplóban van
+    ed.push({ d: d, dl: !!S.het.deload, s: s, most: true });
+    ed.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+  }); });
+  return l;
+}
+function tortGyak(nev) { return (tortLista() || []).filter(function (g) { return g.nev === nev; })[0] || null; }
 function rovidDatum(d) { return d ? d.slice(2).replace(/-/g, '.') + '.' : ''; }
 
 function prBlokk() {
   if (!S.tort) return '<div class="blokk"><div class="cimke">Rekordok (PR)</div><div class="doboz halv">Betöltés…</div></div>';
   return '<div class="blokk"><div class="cimke">Rekordok (PR) – 1 ismétléses legnagyobb súly</div></div><div class="csempek" style="padding-top:0">' +
     PR_GYAK.map(function (p) {
-      var g = (S.tort || []).filter(function (x) { return p[1].test(x.nev.toLowerCase().trim()); })[0], pr = prSzamit(g);
+      var g = (tortLista() || []).filter(function (x) { return p[1].test(x.nev.toLowerCase().trim()); })[0], pr = prSzamit(g);
       return '<button class="csempe gombreset" ' + (g ? 'onclick="location.hash=\'#/fejlodes/' + encodeURIComponent(g.nev) + '\'"' : 'disabled') + '>' +
         '<span class="halv">' + esc(p[0]) + '</span><b class="num">' + (pr ? szam(pr.s[0]) + ' kg' : '–') + '</b>' +
         (pr ? '<span class="chip ' + (pr.tipus ? 'ac' : 'ta') + '">' + (pr.tipus ? '1 ism.' : '× ' + szam(pr.s[1]) + ' ism. (nincs 1 ism.)') + '</span><span class="halv">' + rovidDatum(pr.d) + '</span>'
@@ -947,7 +965,7 @@ function prBlokk() {
 function gyakorlatLista() {
   if (!S.tort || !S.tort.length) return '';
   var tervben = []; napok().forEach(function (n) { n.gyakorlatok.forEach(function (g) { if (tervben.indexOf(g.nev) < 0) tervben.push(g.nev); }); });
-  var l = S.tort.slice().sort(function (a, b) {
+  var l = tortLista().slice().sort(function (a, b) {
     var ia = tervben.indexOf(a.nev), ib = tervben.indexOf(b.nev);
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.nev.localeCompare(b.nev, 'hu'); });
   return '<div class="blokk"><div class="cimke">Gyakorlatok fejlődése – koppints a részletekhez</div><div class="lista" style="padding:0">' + l.map(function (g) {
@@ -983,7 +1001,7 @@ function nezetFejlodes(nev) {
     '<div class="doboz" style="padding:12px 8px 8px">' + fejlGrafikon(ed, m, mk) + '</div></div>';
   h += '<div class="blokk"><div class="cimke">Edzések (legújabb elöl)</div><div class="doboz" style="display:flex;flex-direction:column;gap:10px">' +
     ed.map(function (e, i) { return { e: e, m: m[i] }; }).reverse().map(function (x) {
-      return '<div><div style="display:flex;justify-content:space-between;gap:8px"><b class="num">' + rovidDatum(x.e.d) + (x.e.dl ? ' <span class="chip ta">deload</span>' : '') + '</b>' +
+      return '<div><div style="display:flex;justify-content:space-between;gap:8px"><b class="num">' + rovidDatum(x.e.d) + (x.e.dl ? ' <span class="chip ta">deload</span>' : '') + (x.e.most ? ' <span class="chip ac">e heti</span>' : '') + '</b>' +
         '<span class="halv num">' + x.m.vol.toLocaleString('hu-HU') + ' kg · 1RM ' + szam(x.m.e1rm) + '</span></div>' +
         '<div class="num" style="font-size:14px;color:#C9D0D6">' + x.e.s.map(function (s) { return szam(s[0]) + '×' + szam(s[1]) + (s[2] !== null && s[2] !== undefined ? ' @' + szam(s[2]) : ''); }).join(' · ') + '</div></div>';
     }).join('') + '</div></div>';
