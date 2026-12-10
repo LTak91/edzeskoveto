@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.11.3';
+var APP_VERZIO = '0.12.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -373,9 +373,10 @@ function sorozatKesz() {
   sorba({ a: 'sorozat', datum: n.datum, gyakorlat: g.nev, s: s.s, suly: S.akt.suly, ism: S.akt.ism, rpe: S.akt.rpe });
   var kov = g.sorozatok.findIndex(function (x) { return x.eredmeny.ism === null; });
   S.akt.si = kov;
-  if (kov >= 0) { aktErtek(g); pihenoIndit(pihenoMp(g), (kov + 1) + '. sorozat jön'); }
+  if (kov >= 0) { aktErtek(g); pihenoIndit(pihenoMp(g), (kov + 1) + '. sorozat jön', kovInfo(g, kov, S.akt.suly)); }
   else { var kg = n.gyakorlatok.findIndex(function (x) { return !gyKesz(x); });
-    if (kg >= 0) pihenoIndit(pihenoMp(g), 'Következő: ' + n.gyakorlatok[kg].nev); }
+    if (kg >= 0) { var ng = n.gyakorlatok[kg], ns = ng.sorozatok.findIndex(function (x) { return x.eredmeny.ism === null; });
+      pihenoIndit(pihenoMp(g), 'Következő: ' + ng.nev, kovInfo(ng, ns < 0 ? 0 : ns, null)); } }
   render();
 }
 
@@ -400,23 +401,43 @@ function allapot(ert) {
 
 // ------------------------------------------------------------------ pihenőidő
 var pihTimer = null;
-function pihenoIndit(mp, fel) { S.pih = { veg: Date.now() + mp * 1000, fel: fel }; ment('pih', S.pih); pihenoRajz(); }
+/** A következő sorozat adatai a pihenő-réteghez: gyakorlat, hányadik sorozat, súly, ismétlés-tartomány, cél RPE. */
+function kovInfo(g, si, suly) {
+  var c = (g.sorozatok[si] || {}).cel || {}, iz = gyIzom(g);
+  return { nev: g.nev, si: si + 1, db: g.sorozatok.length, suly: suly !== null && suly !== undefined ? suly : c.suly,
+    tart: g.tartomany || '', ism: c.ism, rpe: c.rpe, szin: izomSzin(iz.izom, iz.szin) };
+}
+function pihenoIndit(mp, fel, kov) { S.pih = { veg: Date.now() + mp * 1000, ossz: mp * 1000, fel: fel, kov: kov || null }; ment('pih', S.pih); pihenoRajz(); }
+function pihenoPlusz(mp) { if (!S.pih) return; S.pih.veg += mp * 1000; S.pih.ossz = Math.max(S.pih.ossz || 0, S.pih.veg - Date.now()); ment('pih', S.pih); }
+function pihenoZar() { S.pih = null; ment('pih', null); pihenoRajz(); }
 function pihenoRajz() {
   var el = $('#piheno'); clearInterval(pihTimer);
   document.body.classList.toggle('pihen', !!S.pih);
-  if (!S.pih) { el.hidden = true; return; }
+  if (!S.pih) { el.hidden = true; el.innerHTML = ''; return; }
+  var R = 96, K = 2 * Math.PI * R;
   var tick = function () {
+    if (!S.pih) return;
     var m = Math.round((S.pih.veg - Date.now()) / 1000), vege = m <= 0, a = Math.abs(m);
+    var ossz = S.pih.ossz || 120000, hatra = Math.max(0, S.pih.veg - Date.now()), arany = vege ? 0 : Math.min(1, hatra / ossz);
+    var k = S.pih.kov;
     el.className = 'piheno' + (vege ? ' vege' : '');
-    el.innerHTML = '<span class="ido num">' + (vege ? '+' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0') + '</span>' +
-      '<span class="fel">' + (vege ? 'Mehet! ' : 'Pihenő · ') + esc(S.pih.fel) + '</span>' +
-      (vege ? '' : '<button onclick="S.pih.veg+=30000;ment(\'pih\',S.pih)">+30</button>') +
-      '<button onclick="S.pih=null;ment(\'pih\',null);pihenoRajz()">' + (vege ? 'OK' : 'Kihagy') + '</button>';
+    el.innerHTML = '<div class="pih-kozep">' +
+      '<div class="pih-fel">' + (vege ? 'Mehet!' : 'Pihenő') + '</div>' +
+      '<div class="pih-gyuru"><svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="' + R + '" class="pih-hatter"/>' +
+      '<circle cx="110" cy="110" r="' + R + '" class="pih-iv" stroke-dasharray="' + K.toFixed(1) + '" stroke-dashoffset="' + (K * (1 - arany)).toFixed(1) + '"/></svg>' +
+      '<div class="pih-ido num" role="timer" aria-live="off">' + (vege ? '+' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0') + '</div></div>' +
+      (k ? '<div class="pih-kov"><div class="halv">Következő' + (k.si ? ' · ' + k.si + '/' + k.db + '. sorozat' : '') + '</div>' +
+        '<div class="pih-nev"><i class="potty" style="background:' + k.szin + '"></i>' + esc(k.nev) + '</div>' +
+        '<div class="pih-cel num"><b>' + (k.suly !== null && k.suly !== undefined ? szam(k.suly) + ' kg' : '–') + '</b> × <b>' + esc(k.tart || (k.ism ? String(k.ism) : '–')) + '</b> ism.' +
+        (k.rpe ? ' <span class="halv">@ RPE ' + szam(k.rpe) + '</span>' : '') + '</div></div>'
+        : '<div class="pih-kov"><div class="pih-nev">' + esc(S.pih.fel) + '</div></div>') +
+      '<div class="pih-gombok">' + (vege ? '<button class="gomb" onclick="pihenoZar()">Mehet</button>'
+        : '<button class="gomb masod" onclick="pihenoPlusz(30)">+30 mp</button><button class="gomb masod" onclick="pihenoZar()">Kihagyom</button>') + '</div></div>';
     if (!vege && m <= 10 && m > 0 && !S.pih.elojelzett) { S.pih.elojelzett = true; hangElo(); }
     if (vege && !S.pih.jelzett) { S.pih.jelzett = true; hangVege(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
-    if (m < -300) { S.pih = null; ment('pih', null); el.hidden = true; document.body.classList.remove('pihen'); clearInterval(pihTimer); }
+    if (m < -300) { S.pih = null; ment('pih', null); el.hidden = true; el.innerHTML = ''; document.body.classList.remove('pihen'); clearInterval(pihTimer); }
   };
-  el.hidden = false; tick(); pihTimer = setInterval(tick, 1000);
+  el.hidden = false; tick(); pihTimer = setInterval(tick, 250);
 }
 
 // ------------------------------------------------------------------ beállítás, M3 helyőrzők
