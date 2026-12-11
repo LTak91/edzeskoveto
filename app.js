@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.12.1';
+var APP_VERZIO = '0.12.2';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -454,8 +454,8 @@ function pihenoRajz() {
       '<div class="pih-ido num" role="timer" aria-live="off">' + (vege ? '+' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0') + '</div></div>' +
       (k ? '<div class="pih-kov"><div class="halv">Következő' + (k.si ? ' · ' + k.si + '/' + k.db + '. sorozat' : '') + '</div>' +
         '<div class="pih-nev"><i class="potty" style="background:' + k.szin + '"></i>' + esc(k.nev) + '</div>' +
-        '<div class="pih-cel num"><b>' + (k.suly !== null && k.suly !== undefined ? szam(k.suly) + ' kg' : '–') + '</b> × <b>' + esc(k.tart || (k.ism ? String(k.ism) : '–')) + '</b> ism.' +
-        (k.rpe ? ' <span class="halv">@ RPE ' + szam(k.rpe) + '</span>' : '') + '</div></div>'
+        '<div class="pih-cel num"><b>' + (k.suly !== null && k.suly !== undefined ? szam(k.suly) + ' kg' : '–') + '</b> × <b>' + esc(String(k.tart || '').split('·')[0].trim() || (k.ism ? String(k.ism) : '–')) + '</b> ism.</div>' +
+        '<div class="pih-sorcel num">Cél ebben a sorozatban: <b>' + (k.ism ? szam(k.ism) + ' ism.' : '–') + '</b>' + (k.rpe ? ' · <b>RPE ' + szam(k.rpe) + '</b>' : '') + '</div></div>'
         : '<div class="pih-kov"><div class="pih-nev">' + esc(S.pih.fel) + '</div></div>') +
       '<div class="pih-gombok">' + (vege ? '<button class="gomb" onclick="pihenoZar()">Mehet</button>'
         : '<button class="gomb masod" onclick="pihenoPlusz(30)">+30 mp</button><button class="gomb masod" onclick="pihenoZar()">Kihagyom</button>') + '</div></div>';

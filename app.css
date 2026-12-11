@@ -208,3 +208,4 @@ button.chip { border: 0; }
 .osz-csempek > div { background: var(--s2); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .osz-csempek b { font-size: 17px; } .osz-csempek .upt { color: #8FD694; } .osz-csempek .dnt { color: #F0A07F; }
 .sor .ert .chip.pr { font-size: 10px; padding: 1px 6px; min-height: 0; vertical-align: middle; } .sor .mi { white-space: nowrap; }
+.pih-sorcel { font-size: 15px; color: var(--mu); } .pih-sorcel b { color: var(--tx); }
