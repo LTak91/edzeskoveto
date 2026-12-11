@@ -201,3 +201,10 @@ button.chip { border: 0; }
 .izomsav span { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 6px; }
 .izomsav .terv { opacity: 0.35; } .izomsav .kesz { opacity: 1; }
 .izomsav .ajanlott { top: 0; bottom: 0; border: 1.5px dashed #9AA3AB; border-radius: 4px; background: transparent; z-index: 2; }
+.osszegzo { margin: 8px 0 12px; padding: 14px; border-radius: 18px; background: var(--s1); border: 1.5px solid var(--ac); display: flex; flex-direction: column; gap: 12px; }
+.osz-fej { display: flex; align-items: center; justify-content: space-between; font-size: 18px; }
+.osz-sorok { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 15px; } .osz-sorok i { font-style: normal; color: var(--mu); }
+.osz-csempek { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.osz-csempek > div { background: var(--s2); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.osz-csempek b { font-size: 17px; } .osz-csempek .upt { color: #8FD694; } .osz-csempek .dnt { color: #F0A07F; }
+.sor .ert .chip.pr { font-size: 10px; padding: 1px 6px; min-height: 0; vertical-align: middle; } .sor .mi { white-space: nowrap; }

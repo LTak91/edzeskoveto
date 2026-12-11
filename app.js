@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.12.0';
+var APP_VERZIO = '0.12.1';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -192,6 +192,7 @@ function nezetGyakorlat(ni, gi) {
     '<span class="chip">pihenő ' + (pihenoMp(g) / 60).toString().replace('.', ',') + ' perc</span></div></div>';
   if (S.prUzenet && S.prUzenet.nev === g.nev && Date.now() - S.prUzenet.ido < 120000)
     h += '<div class="prbanner"><b>Új rekord!</b><span>' + esc(S.prUzenet.szoveg) + '</span></div>';
+  if (gyKesz(g)) h += gyOsszegzo(g, n, ni, gi);
   h += '<div class="sorok">' + g.sorozatok.map(function (s, si) {
     if (si === S.akt.si) return aktivKartya(g, s, si);
     var kesz = s.eredmeny.ism !== null, j = sorJel(s);
@@ -208,7 +209,7 @@ function nezetGyakorlat(ni, gi) {
     }).join('') + '</div></div>';
   var kovetkezo = n.gyakorlatok.findIndex(function (x, i) { return i !== gi && !gyKesz(x); });
   h += '<div class="also">' + (S.akt.si === -1
-    ? (kovetkezo >= 0 ? '<button class="gomb" onclick="location.hash=\'#/gy/' + ni + '/' + kovetkezo + '\'">Következő: ' + esc(n.gyakorlatok[kovetkezo].nev) + ' ▶</button>' : '') +
+    ? (gyKesz(g) ? '' : kovetkezo >= 0 ? '<button class="gomb" onclick="location.hash=\'#/gy/' + ni + '/' + kovetkezo + '\'">Következő: ' + esc(n.gyakorlatok[kovetkezo].nev) + ' ▶</button>' : '') +
       '<button class="gomb halk" onclick="location.hash=\'#/ma\'">Vissza a naphoz</button>'
     : '<button class="gomb" onclick="sorozatKesz()">Sorozat kész</button>') + '</div>';
   return h;
@@ -227,6 +228,33 @@ function aktErtek(g) {
 function gyLepes(g) {
   if (g && Number(g.lepes) > 0) return Number(g.lepes);
   var k = g && katalogusElem(g.nev); return k && Number(k.lepes) > 0 ? Number(k.lepes) : SULY_LEPES;
+}
+
+/** Kész gyakorlat összefoglalója: sorozatok, volumen, múlt héthez képest, PR-ek, következő gyakorlat gombja. */
+function gyOsszegzo(g, n, ni, gi) {
+  var su = function (x) { return x.eredmeny.suly === null ? (x.cel.suly || 0) : x.eredmeny.suly; };
+  var vol = Math.round(g.sorozatok.reduce(function (a, x) { return a + su(x) * (x.eredmeny.ism || 0); }, 0));
+  var celVol = Math.round(g.sorozatok.reduce(function (a, x) { return a + (x.cel.suly || 0) * (x.cel.ism || 0); }, 0));
+  var mult = g.sorozatok.filter(function (x) { return x.mult; });
+  var multVol = mult.length === g.sorozatok.length ? Math.round(mult.reduce(function (a, x) { return a + (x.mult.suly || 0) * (x.mult.ism || 0); }, 0)) : null;
+  var legj = g.sorozatok.reduce(function (a, x) { return Math.max(a, e1rm([su(x), x.eredmeny.ism || 0])); }, 0);
+  var rpek = g.sorozatok.map(function (x) { return x.eredmeny.rpe; }).filter(function (x) { return x !== null && x !== undefined; });
+  var atlRpe = rpek.length ? Math.round(rpek.reduce(function (a, x) { return a + x; }, 0) / rpek.length * 10) / 10 : null;
+  var prek = g.sorozatok.filter(function (x) { return x.pr; }).length;
+  var kov = n.gyakorlatok.findIndex(function (x, i) { return i > gi && !gyKesz(x); });
+  if (kov < 0) kov = n.gyakorlatok.findIndex(function (x, i) { return i !== gi && !gyKesz(x); });
+  var dv = multVol !== null ? vol - multVol : null;
+  return '<div class="osszegzo"><div class="osz-fej"><b>Gyakorlat kész</b>' + (prek ? '<span class="chip pr">' + prek + ' PR</span>' : '') + '</div>' +
+    '<div class="osz-sorok num">' + g.sorozatok.map(function (x, i) { return '<span>' + (i + 1) + '. ' + szam(su(x)) + ' × ' + szam(x.eredmeny.ism) +
+      (x.eredmeny.rpe !== null && x.eredmeny.rpe !== undefined ? ' <i>@' + szam(x.eredmeny.rpe) + '</i>' : '') + '</span>'; }).join('') + '</div>' +
+    '<div class="osz-csempek">' +
+      '<div><span class="halv">Volumen</span><b class="num">' + vol.toLocaleString('hu-HU') + ' kg</b><span class="halv">cél ' + celVol.toLocaleString('hu-HU') + '</span></div>' +
+      '<div><span class="halv">Múlt héthez</span><b class="num ' + (dv > 0 ? 'upt' : dv < 0 ? 'dnt' : '') + '">' + (dv === null ? '–' : (dv > 0 ? '+' : dv < 0 ? '−' : '') + Math.abs(dv).toLocaleString('hu-HU') + ' kg') + '</b>' +
+        '<span class="halv">' + (multVol === null ? 'nincs adat' : 'volumen') + '</span></div>' +
+      '<div><span class="halv">Becsült 1RM</span><b class="num">' + szam(legj) + ' kg</b><span class="halv">' + (atlRpe !== null ? 'átl. RPE ' + szam(atlRpe) : '') + '</span></div></div>' +
+    (kov >= 0 ? '<button class="gomb" onclick="location.hash=\'#/gy/' + ni + '/' + kov + '\'">Következő gyakorlat: ' + esc(n.gyakorlatok[kov].nev) + ' ▶</button>'
+      : '<div class="halv" style="text-align:center">A nap összes gyakorlata kész. Zárd le az edzést a nap oldalán.</div><button class="gomb" onclick="location.hash=\'#/ma\'">Vissza a naphoz</button>') +
+    '</div>';
 }
 
 function aktivKartya(g, s, si) {
@@ -374,9 +402,7 @@ function sorozatKesz() {
   var kov = g.sorozatok.findIndex(function (x) { return x.eredmeny.ism === null; });
   S.akt.si = kov;
   if (kov >= 0) { aktErtek(g); pihenoIndit(pihenoMp(g), (kov + 1) + '. sorozat jön', kovInfo(g, kov, S.akt.suly)); }
-  else { var kg = n.gyakorlatok.findIndex(function (x) { return !gyKesz(x); });
-    if (kg >= 0) { var ng = n.gyakorlatok[kg], ns = ng.sorozatok.findIndex(function (x) { return x.eredmeny.ism === null; });
-      pihenoIndit(pihenoMp(g), 'Következő: ' + ng.nev, kovInfo(ng, ns < 0 ? 0 : ns, null)); } }
+  else { S.pih = null; ment('pih', null); pihenoRajz(); window.scrollTo(0, 0); }   // a gyakorlat kész: nincs pihenő, összefoglaló jön
   render();
 }
 
@@ -422,7 +448,7 @@ function pihenoRajz() {
     var k = S.pih.kov;
     el.className = 'piheno' + (vege ? ' vege' : '');
     el.innerHTML = '<div class="pih-kozep">' +
-      '<div class="pih-fel">' + (vege ? 'Mehet!' : 'Pihenő') + '</div>' +
+      '<div class="pih-fel">Pihenő</div>' +
       '<div class="pih-gyuru"><svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="' + R + '" class="pih-hatter"/>' +
       '<circle cx="110" cy="110" r="' + R + '" class="pih-iv" stroke-dasharray="' + K.toFixed(1) + '" stroke-dashoffset="' + (K * (1 - arany)).toFixed(1) + '"/></svg>' +
       '<div class="pih-ido num" role="timer" aria-live="off">' + (vege ? '+' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0') + '</div></div>' +
@@ -434,8 +460,14 @@ function pihenoRajz() {
       '<div class="pih-gombok">' + (vege ? '<button class="gomb" onclick="pihenoZar()">Mehet</button>'
         : '<button class="gomb masod" onclick="pihenoPlusz(30)">+30 mp</button><button class="gomb masod" onclick="pihenoZar()">Kihagyom</button>') + '</div></div>';
     if (!vege && m <= 10 && m > 0 && !S.pih.elojelzett) { S.pih.elojelzett = true; hangElo(); }
-    if (vege && !S.pih.jelzett) { S.pih.jelzett = true; hangVege(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
-    if (m < -300) { S.pih = null; ment('pih', null); el.hidden = true; el.innerHTML = ''; document.body.classList.remove('pihen'); clearInterval(pihTimer); }
+    if (vege) {   // vége: hang, a réteg bezárul, a következő sorozat nyitva az Edzés fülön
+      if (!S.pih.jelzett) { hangVege(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
+      var k2 = S.pih.kov; S.pih = null; ment('pih', null); clearInterval(pihTimer);
+      el.hidden = true; el.innerHTML = ''; document.body.classList.remove('pihen');
+      if (S.akt && S.akt.si >= 0 && !/^#\/gy\//.test(location.hash)) location.hash = '#/gy/' + S.akt.ni + '/' + S.akt.gi;
+      else render();
+      return;
+    }
   };
   el.hidden = false; tick(); pihTimer = setInterval(tick, 250);
 }
