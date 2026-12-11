@@ -1,5 +1,6 @@
 // EDZÉSKÖVETŐ – Apps Script v2.18 (2026-11-26)
 // Fejléc csak // megjegyzés: bemásolásnál nem törheti el a kódot.
+// v2.23: eltérő sorozatsúlyoknál a döntés a legnagyobb (munka)súlyú sorozatokból készül, nem az 1. sorozatból.
 // v2.22: emelés pontosan a lépcsővel (nincs rácsra kerekítés: 82,5 + 5 = 87,5); csökkentés/deload 2,5 kg-ra kerekítve.
 // v2.21: „nagyon nehéz” – 1. alkalommal tartás, 2. egymás után súlycsökkentés; sorozatot nem vesz el.
 // v2.20: hétváltási hiba javítva (Infó érvényesítés), hiba esetén automatikus visszaállítás; menü: Utolsó hétváltás visszavonása.
@@ -41,7 +42,7 @@ var LAP = {
 var NAPI_PREFIX = 'Napi bevitel ';
 var EREDETI_FAJL_ID = '1VoH4VfDXrsTW0Dt-RX-akk4sVNobUd5DGYTPyceXVP4'; // „2025 SS 1H”
 var SABLON_MACRO = '_Sablon Macro', SABLON_TERV = '_Sablon Terv';
-var VERZIO = '2.22';
+var VERZIO = '2.23';
 var NAP_SOROK = [10, 48, 86, 124];   // Terv sablon: napblokkok kezdősora
 var GYAK_SABLON = 8, SOR_MAX = 4, NAP_BLOKK = 38; // sablon: napi 8 gyakorlathely × 4 sor; napblokk magassága
 var INFO_LISTA = ['jó gyakorlat', 'kedvenc', 'nehéz a teremben', 'fájdalom', 'rossz gép', 'helyettesítve', 'semleges'];
@@ -1281,7 +1282,8 @@ function celIsmetlesek_(dn, terv, ut) {
   var c = [];
   for (var i = 0; i < terv.sorozat; i++) {
     if (dn.dontes === 'Tartás +1 ism.') {
-      var r = i < ut.length ? ut[i].ism : terv.min;
+      var mi = dn.isms || ut.map(function (s) { return s.ism; });
+      var r = i < mi.length ? mi[i] : terv.min;
       c.push(Math.min(r + 1, terv.max));
     } else if (dn.dontes === 'Tartás (magas RPE)') c.push(terv.max);
     else if (dn.dontes === 'Csökkentés') c.push(Math.min(terv.min + 2, terv.max));
@@ -1549,10 +1551,15 @@ function dontes_(terv, utolso, elozo) {
         : terv.min + '–' + terv.max + ' ism. × ' + terv.sorozat + ', RPE ' + (terv.rpeCel || 8)
     };
   }
-  var suly = utolso[0].suly;
-  var isms = utolso.map(function (s) { return s.ism; });
-  var rpe = utolso.reduce(function (m, s) { return (s.rpe !== '' && s.rpe > m) ? s.rpe : m; }, 0);
-  var eleg = utolso.length >= terv.sorozat;
+  // v2.23: munkasúly = a legnagyobb sorozatsúly; csak az ezzel végzett sorozatok számítanak (pl. 30×16, 40×10, 40×8 → 40 kg: 10, 8)
+  var sNum = function (x) { var v = Number(x); return isNaN(v) ? 0 : v; };
+  var suly = utolso.reduce(function (m, s) { return Math.max(m, sNum(s.suly)); }, 0);
+  if (!suly) suly = utolso[0].suly;
+  var munka = utolso.filter(function (s) { return sNum(s.suly) === sNum(suly); });
+  if (!munka.length) munka = utolso;
+  var isms = munka.map(function (s) { return s.ism; });
+  var rpe = munka.reduce(function (m, s) { return (s.rpe !== '' && s.rpe > m) ? s.rpe : m; }, 0);
+  var eleg = munka.length >= terv.sorozat;
   var mindTeteje = eleg && isms.every(function (r) { return r >= terv.max; });
   var aljaAlatt = isms.some(function (r) { return r < terv.min; });
 
@@ -1566,8 +1573,9 @@ function dontes_(terv, utolso, elozo) {
         ', alacsonyabb RPE-vel' };
   }
   if (aljaAlatt) {
-    var elozoAlatt = elozo && elozo.length && elozo[0].suly >= suly &&
-      elozo.some(function (s) { return s.ism < terv.min; });
+    var elMax = elozo && elozo.length ? elozo.reduce(function (m, s) { return Math.max(m, sNum(s.suly)); }, 0) : 0;
+    var elozoAlatt = elozo && elozo.length && elMax >= sNum(suly) &&
+      elozo.some(function (s) { return sNum(s.suly) === elMax && s.ism < terv.min; });
     if (elozoAlatt) {
       return { dontes: 'Csökkentés', suly: csokkKerek(suly * (1 - terv.csokkArany)), cel: Math.min(terv.min +
           2, terv.max) + ' ism. × ' + terv.sorozat };
@@ -1579,7 +1587,7 @@ function dontes_(terv, utolso, elozo) {
     var r = i < isms.length ? isms[i] : terv.min;
     cel.push(Math.min(r + 1, terv.max));
   }
-  return { dontes: 'Tartás +1 ism.', suly: suly, cel: cel.join(' / ') + ' ism.' };
+  return { dontes: 'Tartás +1 ism.', suly: suly, cel: cel.join(' / ') + ' ism.', isms: isms };
 }
 
 function hetfo_(x) { var y = napKezdet_(x); var wd = (y.getDay() +
