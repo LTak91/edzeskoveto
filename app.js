@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.14.0';
+var APP_VERZIO = '0.15.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -18,7 +18,7 @@ var S = {
   sor: tolt('sor', []),
   hibak: tolt('hibak', []),
   pih: tolt('pih', null),
-  napi: tolt('napi', {}), ossz: tolt('ossz', null), bevNap: null, terv: tolt('terv', null), tervNap: 0, tort: tolt('tort', null), beall: tolt('beall', null), trendek: tolt('trendek', null), ertekeles: tolt('ertekeles', null), hetNapi: tolt('hetNapi', {}),
+  napi: tolt('napi', {}), ossz: tolt('ossz', null), bevNap: null, terv: tolt('terv', null), tervNap: 0, tort: tolt('tort', null), beall: tolt('beall', null), trendek: tolt('trendek', null), ertekeles: tolt('ertekeles', null), hetNapi: tolt('hetNapi', {}), tema: tolt('tema', 'lime'),
   nap: null, akt: null, szinkronban: false, frissitve: tolt('frissitve', null), wake: null
 };
 
@@ -375,6 +375,18 @@ function sipol(frek, hossz, mikor) {
 }
 function hangVege() { if (!hangCfg().be) return; hangInit(); sipol(880, 0.18, 0); sipol(880, 0.18, 0.28); sipol(1320, 0.35, 0.56); }
 function hangElo() { if (!hangCfg().be || !hangCfg().elo) return; hangInit(); sipol(660, 0.12, 0); }
+/** Telefonos színtéma: lime (eredeti) vagy acélkék (az asztali dashboard színvilága). Asztali nézetben mindig acélkék. */
+function temaAlkalmaz() {
+  var acel = S.tema === 'acel' || asztali(); document.body.classList.toggle('tema-acel', S.tema === 'acel');
+  var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', acel ? '#101A26' : '#0E1114');
+}
+function temaAllit(t) { S.tema = t; ment('tema', t); temaAlkalmaz(); render(); }
+function temaBeallitas() {
+  return '<div class="blokk"><div class="cimke">Téma – ezen az eszközön</div><div class="doboz" style="display:flex;flex-direction:column;gap:10px">' +
+    '<div class="szeg" style="grid-template-columns:1fr 1fr"><button aria-pressed="' + (S.tema !== 'acel') + '" onclick="temaAllit(\'lime\')">Lime</button>' +
+    '<button aria-pressed="' + (S.tema === 'acel') + '" onclick="temaAllit(\'acel\')">Acélkék</button></div>' +
+    '<div class="halv">Az acélkék a böngészős dashboard színvilága (üveghatású panelek, hegyes háttér). Asztali nézetben mindig ez látszik.</div></div></div>';
+}
 function hangBeallitas() {
   var c = hangCfg();
   return '<div class="blokk"><div class="cimke">Pihenő hangjelzés – ezen a telefonon</div><div class="doboz" style="display:flex;flex-direction:column;gap:10px">' +
@@ -487,7 +499,7 @@ function nezetBeallitas() {
     '<div class="also" style="padding-left:0;padding-right:0"><button class="gomb halk" onclick="szinkron();frissit(true)">Szinkron és frissítés most</button>' +
     (S.hibak.length ? '<button class="gomb halk" onclick="S.hibak=[];ment(\'hibak\',[]);render()">Hibalista törlése</button>' : '') +
     '</div></div>';
-  h += programBeallitasok() + hangBeallitas() + tarcsaBeallitas() + savBeallitas() + hetMuveletek();
+  h += temaBeallitas() + programBeallitasok() + hangBeallitas() + tarcsaBeallitas() + savBeallitas() + hetMuveletek();
   return h;
 }
 /** Másik táblára (pl. TESZT → éles) váltáskor a helyi gyorsítótár és az el nem küldött mentések törlődnek,
@@ -1666,7 +1678,7 @@ function nezetHaladasAszt() {
 }
 
 function render() {
-  var asz = asztali(); document.body.classList.toggle('asztali', asz);
+  var asz = asztali(); document.body.classList.toggle('asztali', asz); temaAlkalmaz();
   var r = (location.hash || (asz ? '#/attekintes' : '#/ma')).slice(2).split('/'), h;
   if (!S.cfg.key && r[0] !== 'beallitas') { location.hash = '#/beallitas'; return; }
   if (r[0] === 'attekintes') h = asz ? nezetAttekintes() : nezetNap();

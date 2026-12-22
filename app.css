@@ -303,3 +303,21 @@ button.chip { border: 0; }
   .apanel-k { background: var(--s1); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 20px; padding: 18px; }
   body.asztali .apanel-k .doboz { background: transparent; border: 0; padding: 0; margin-top: 8px; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* ============ ACÉLKÉK TÉMA – telefon (Beállítás → Téma) ============ */
+@media (max-width: 1099px) {
+  body.tema-acel { --bg: #101A26; --s1: rgba(22, 32, 46, 0.62); --s2: rgba(255, 255, 255, 0.08); --line: rgba(255, 255, 255, 0.08);
+    --tx: #EEF2F6; --mu: #A9B4C0; --ac: #A9CBEA; --ac-bg: rgba(169, 203, 234, 0.16);
+    --up: #9FD8B0; --up-bg: rgba(159, 216, 176, 0.14); --dn: #F2A68A; --dn-bg: rgba(242, 166, 138, 0.14);
+    background: #101A26; font-family: "Inter", -apple-system, system-ui, sans-serif; }
+  body.tema-acel .hatter { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  body.tema-acel .hatter svg { width: 100%; height: 100%; }
+  body.tema-acel .hatter::after { content: ""; position: absolute; inset: 0; background: rgba(12, 19, 28, 0.35); }
+  body.tema-acel #app { position: relative; z-index: 1; }
+  body.tema-acel .kartya, body.tema-acel .doboz, body.tema-acel .doboz2, body.tema-acel .csempe, body.tema-acel .aktiv, body.tema-acel .sor, body.tema-acel .osszegzo {
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.10); }
+  body.tema-acel .gomb:not(.masod):not(.halk) { background: #E6EEF6; color: #0F1A26; }
+  body.tema-acel .napok button[aria-pressed="true"] span { color: #1E2C3B; }
+  body.tema-acel .aktiv { border: 2px solid var(--ac); }
+  body.tema-acel .nav { background: rgba(14, 22, 32, 0.72); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-top: 1px solid rgba(255, 255, 255, 0.08); z-index: 5; }
+}
