@@ -217,22 +217,29 @@ button.chip { border: 0; }
     --bg: #101A26; --s1: rgba(22, 32, 46, 0.55); --s2: rgba(255, 255, 255, 0.08); --line: rgba(255, 255, 255, 0.08);
     --tx: #EEF2F6; --mu: #A9B4C0; --ac: #A9CBEA; --ac-bg: rgba(169, 203, 234, 0.16);
     --up: #9FD8B0; --up-bg: rgba(159, 216, 176, 0.14); --dn: #F2A68A; --dn-bg: rgba(242, 166, 138, 0.14);
-    padding: 0 0 0 250px; background: #101A26; font-family: "Inter", -apple-system, system-ui, sans-serif;
+    padding: 0 0 0 84px; background: #101A26; font-family: "Inter", -apple-system, system-ui, sans-serif;
   }
   body.asztali .nav { display: none; }
   body.asztali .hatter { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; }
   body.asztali .hatter svg { width: 100%; height: 100%; }
   body.asztali .hatter::after { content: ""; position: absolute; inset: 0; background: rgba(12, 19, 28, 0.35); }
-  body.asztali .oldalmenu { display: flex; flex-direction: column; gap: 4px; position: fixed; left: 0; top: 0; bottom: 0; width: 250px; z-index: 5;
-    padding: 26px 16px; background: rgba(14, 22, 32, 0.5); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  body.asztali .oldalmenu { display: flex; flex-direction: column; gap: 4px; position: fixed; left: 0; top: 0; bottom: 0; width: 84px; z-index: 5; align-items: center;
+    padding: 22px 0; background: rgba(14, 22, 32, 0.5); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
     border-right: 1px solid rgba(255, 255, 255, 0.08); }
-  .om-logo { display: flex; align-items: center; gap: 10px; padding: 0 10px 22px; }
+  .om-logo { display: flex; align-items: center; justify-content: center; padding: 0 0 20px; }
   .om-logo span { width: 34px; height: 34px; border-radius: 10px; background: #E6EEF6; display: flex; align-items: center; justify-content: center; }
   .om-logo svg { width: 20px; height: 20px; fill: none; stroke: #0F1A26; stroke-width: 2.4; stroke-linecap: round; }
   .om-logo b { display: block; font-size: 16px; } .om-logo small { color: var(--mu); font-size: 12px; }
-  .oldalmenu a { padding: 11px 12px; border-radius: 12px; color: #D3DAE2; font-size: 14px; font-weight: 500; text-decoration: none; }
+  .oldalmenu a { position: relative; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 14px; color: #C3CEDA; text-decoration: none; }
+  .oldalmenu a svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .om-tipp { position: absolute; left: 62px; top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 7px 11px; border-radius: 9px; background: #E6EEF6; color: #0F1A26;
+    font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .12s; }
+  .oldalmenu a:hover .om-tipp, .oldalmenu a:focus-visible .om-tipp { opacity: 1; }
+  .ahely { display: flex; align-items: center; gap: 9px; color: var(--ac); font-size: 13px; margin-bottom: -6px; }
+  .ahely svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ahely b { font-weight: 700; letter-spacing: .02em; text-transform: uppercase; font-size: 12px; } .ahely span { color: var(--mu); }
   .oldalmenu a:hover { background: rgba(255, 255, 255, 0.06); }
-  .oldalmenu a.akt { background: var(--ac-bg); color: var(--ac); font-weight: 600; }
+  .oldalmenu a.akt { background: var(--ac-bg); color: var(--ac); box-shadow: inset 3px 0 0 var(--ac); }
   body.asztali #app { position: relative; z-index: 1; max-width: 1320px; padding: 26px 36px 48px; display: flex; flex-direction: column; gap: 16px; }
   /* meglévő elemek üvegpanelként */
   body.asztali .kartya, body.asztali .doboz, body.asztali .doboz2, body.asztali .csempe, body.asztali .aktiv, body.asztali .sor, body.asztali .osszegzo {

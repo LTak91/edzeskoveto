@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.15.1';
+var APP_VERZIO = '0.16.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -1677,6 +1677,15 @@ function nezetHaladasAszt() {
   return h;
 }
 
+/** Asztali nézet: az ikonos oldalsáv mellett a lap tetején kiírja, melyik menüben vagyunk (aloldalnál: Menü › aloldal). */
+var HELY_AL = { fejlodes: 'Gyakorlat fejlődése', trendek: 'Hosszú távú trendek', ertekeles: 'Gyakorlat-értékelések', gy: 'Edzés folyamatban' };
+function helyJelzo(ut) {
+  var a = document.querySelector('.oldalmenu a.akt'); if (!a) return;
+  var al = HELY_AL[ut] || (ut === 'terv' && location.hash.split('/').length > 2 ? 'Szerkesztés' : '');
+  var d = document.createElement('div'); d.className = 'ahely';
+  d.innerHTML = a.querySelector('svg').outerHTML + '<b>' + esc(a.getAttribute('title')) + '</b>' + (al ? '<span>›</span><span>' + esc(al) + '</span>' : '');
+  var app = $('#app'); app.insertBefore(d, app.firstChild);
+}
 function render() {
   var asz = asztali(); document.body.classList.toggle('asztali', asz); temaAlkalmaz();
   var r = (location.hash || (asz ? '#/attekintes' : '#/ma')).slice(2).split('/'), h;
@@ -1698,6 +1707,7 @@ function render() {
   if (ugyanaz) window.scrollTo(0, gorg); else window.scrollTo(0, 0);
   document.querySelectorAll('.nav a, .oldalmenu a').forEach(function (a) {
     var k = a.getAttribute('data-nav'); a.className = (k === r[0] || (k === 'ma' && r[0] === 'gy') || (k === 'haladas' && /^(fejlodes|trendek|ertekeles)$/.test(r[0])) || (k === 'attekintes' && !location.hash && asz)) ? 'akt' : ''; });
+  if (asz) helyJelzo(r[0]);
   allapotJelzo(); hibaMutat();
   ebrenTart(r[0] === 'gy');
 }
