@@ -392,3 +392,9 @@ button.chip { border: 0; }
 /* ============ DELOAD SÁV ============ */
 .deload { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--dn-bg); border: 1px solid rgba(242, 166, 138, 0.35); font-size: 13px; }
 .deload b { color: var(--dn); font-size: 14px; } .deload span { color: var(--tx); opacity: 0.85; line-height: 1.4; }
+
+/* ============ ALSÓ MENÜ MINDIG ALUL (iOS: rövid oldalon a fix sáv felcsúszott) ============ */
+html { min-height: 100%; min-height: -webkit-fill-available; }
+body { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; min-height: -webkit-fill-available; }
+@supports (height: 100dvh) { body { min-height: 100dvh; } }
+.nav { bottom: 0; transform: translateZ(0); }
