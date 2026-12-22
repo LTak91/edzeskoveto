@@ -336,3 +336,19 @@ button.chip { border: 0; }
 .nav a.akt svg .d, .oldalmenu a.akt svg .d, .ahely svg .d { opacity: 0.38; }
 .nav a.akt svg .d2, .oldalmenu a.akt svg .d2 { fill: currentColor; }
 .nav svg { width: 24px; height: 24px; }
+
+/* ============ HETI JELENTÉS + HŐTÉRKÉP ============ */
+.hlapoz { display: flex; align-items: center; gap: 8px; }
+.hlapoz .gomb { width: 44px; min-height: 40px; padding: 0; font-size: 22px; }
+.hlapoz .gomb[disabled] { opacity: 0.35; }
+.hlapoz span { min-width: 54px; text-align: center; font-weight: 600; }
+.hoterkep { overflow-x: auto; padding-bottom: 4px; }
+.hoterkep svg { display: block; }
+.hojel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; color: var(--mu); margin-top: 8px; }
+.hojel i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; }
+.hojel span { margin: 0 4px; }
+.hrek { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
+.hnap { display: flex; flex-direction: column; gap: 3px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.hnap:last-child { border-bottom: 0; padding-bottom: 0; }
+.hossz { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.hossz div { display: flex; flex-direction: column; } .hossz b { font-size: 18px; } .hossz span { font-size: 11px; }
