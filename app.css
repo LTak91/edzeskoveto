@@ -288,4 +288,18 @@ button.chip { border: 0; }
   .anaptar-chip { align-self: flex-start; font-size: 11px; padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); color: #D3DAE2; }
   .anaptar-chip.kesz { background: rgba(159, 216, 176, 0.35); color: #CFEFD9; } .anaptar-chip.kihagy { background: rgba(242, 166, 138, 0.35); color: #F8CDBE; }
   .akov { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+  .aszeg { display: flex; gap: 4px; background: rgba(22, 32, 46, 0.6); border: 1px solid rgba(255, 255, 255, 0.10); padding: 4px; border-radius: 12px; }
+  .aszeg button { min-height: 34px; padding: 0 12px; border-radius: 9px; border: 0; background: transparent; color: #D3DAE2; font-size: 13px; }
+  .aszeg button[aria-pressed="true"] { background: #E6EEF6; color: #0F1A26; font-weight: 700; }
+  .agyakok { display: flex; flex-direction: column; gap: 4px; max-height: 760px; overflow-y: auto; }
+  .agyak { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; border: 0; background: transparent; color: var(--tx); }
+  .agyak:hover { background: rgba(255, 255, 255, 0.05); } .agyak.akt { background: var(--ac-bg); }
+  .agyak > i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .agyak b { display: block; font-size: 13px; } .agyak small { display: block; font-size: 11px; color: var(--mu); }
+  .aedzesek { display: flex; flex-direction: column; max-height: 420px; overflow-y: auto; }
+  .aedz { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; padding: 9px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 13px; }
+  .aedz > b { min-width: 120px; }
+  .aert { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .apanel-k { background: var(--s1); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 20px; padding: 18px; }
+  body.asztali .apanel-k .doboz { background: transparent; border: 0; padding: 0; margin-top: 8px; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
