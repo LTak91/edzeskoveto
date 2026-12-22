@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.13.0';
+var APP_VERZIO = '0.13.1';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -501,7 +501,7 @@ function helyiAdatTorles() {
 }
 function beallitasMent() {
   var uj = { url: $('#b-url').value.trim(), key: $('#b-key').value.trim() };
-  if (S.cfg && S.cfg.url && (uj.url !== S.cfg.url || uj.key !== S.cfg.key)) {
+  if (S.cfg && S.cfg.url && S.cfg.key && (uj.url !== S.cfg.url || uj.key !== S.cfg.key)) {   // első kulcsmegadáskor nincs mit törölni
     if (!confirm('Másik táblára váltasz. A telefonon tárolt adatok' + (S.sor.length ? ' és ' + S.sor.length + ' el nem küldött mentés' : '') +
       ' törlődnek, majd az új táblából töltődik be minden. Folytatod?')) return;
     helyiAdatTorles();
