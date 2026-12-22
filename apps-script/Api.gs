@@ -1,11 +1,11 @@
-// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.6 (2026-12-10) – fejlődés/PR: tényleges edzésnap (Napi lap edzésfajta) a terv szerinti helyett
+// EDZÉSKÖVETŐ – webapp API (Api.gs) v2.7 (2026-12-22) – asztali dashboard: egy hét napi bevitele egy hívásban (hetNapi)
 // A Code.gs mellé, külön fájlként kerül ugyanabba az Apps Script projektbe.
 // Telepítés: 1) apiBeallitas futtatása (kulcs), 2) Telepítés > Új telepítés > Webalkalmazás,
 //            végrehajtás: én, hozzáférés: bárki. A webalkalmazás URL-je kell az apphoz.
 // Hívás: GET ?a=muvelet&k=KULCS[&d=JSON] vagy POST (text/plain) {"a":"muvelet","k":"KULCS",...}.
 // Minden válasz JSON: {ok:true, ...} vagy {ok:false, hiba:"..."}.
 
-var API_VERZIO = '2.6';
+var API_VERZIO = '2.7';
 var NEHEZSEG_LISTA = ['nagyon könnyű', 'könnyű', 'közepes', 'nehéz', 'nagyon nehéz'];
 
 // ---------------------------------------------------------------- belépési pontok
@@ -59,6 +59,7 @@ function feldolgoz_(d) {
         teszt: teszt, tabla: ss.getName() };
       case 'het': return { ok: true, het: hetJson_(ss) };
       case 'nap': return { ok: true, nap: napJson_(ss, d.datum) };
+      case 'hetNapi': return { ok: true, hetNapi: hetNapiJson_(ss, d.datum) };
       case 'osszegzes': return { ok: true, osszegzes: osszegzesJson_(ss) };
       case 'sorozat': return irasZarral_(ss, d, irSorozat_);
       case 'info': return irasZarral_(ss, d, irInfo_);
@@ -706,4 +707,15 @@ function beallitasTartomany_(ss, b) {
   }
   ss.setNamedRange(b[0], sh.getRange(sor, 2));
   return ss.getRangeByName(b[0]);
+}
+
+// ---------------------------------------------------------------- asztali dashboard (v2.7)
+/** Az adott nap hetének 7 napja a negyedéves napi lapról (egy olvasással) + a hét makrócélja. */
+function hetNapiJson_(ss, datum) {
+  var h = napiSor_(ss, datum || ymd_(new Date())), r0 = 7 + Math.floor((h.sor - 7) / 10) * 10, O = NAPI_OSZLOP;
+  var v = h.sh.getRange(r0 + 1, 1, 7, 15).getValues(), cel = hetCel_(h.sh.getRange(r0 + 9, 4, 1, 3).getValues()[0]);
+  return { cel: cel, napok: v.map(function (r) {
+    return { datum: r[1] instanceof Date ? ymd_(r[1]) : '', ch: szamV_(r[O.ch - 1]), feh: szamV_(r[O.feh - 1]), zsir: szamV_(r[O.zsir - 1]),
+      suly: szamV_(r[O.suly - 1]), lepes: szamV_(r[O.lepes - 1]), fajta: String(r[O.fajta - 1] || ''), cardio: String(r[O.cardio - 1] || ''), info: String(r[O.info - 1] || '') };
+  }) };
 }
