@@ -3,10 +3,11 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.18.0';
+var APP_VERZIO = '0.19.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
-var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+var RPE_LISTA = [5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+var RPE_LISTA_DL = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 10];   // deload héten a könnyebb tartomány sűrűbb
 
 // ------------------------------------------------------------------ állapot és tárolás
 function tolt(k, alap) { try { var v = localStorage.getItem('ek.' + k); return v ? JSON.parse(v) : alap; } catch (e) { return alap; } }
@@ -154,7 +155,8 @@ function nezetNap() {
     '<span class="chip">' + esc(programSzoveg()) + '</span>' +
     (S.het.deload ? '<span class="chip dn">Deload hét</span>' : '') +
     '<span class="chip ac">' + keszDb + ' / ' + n.gyakorlatok.length + ' kész</span>' +
-    (n.allapot ? '<span class="chip">' + esc(n.allapot.trim()) + '</span>' : '') + '</div></div>';
+    (n.allapot ? '<span class="chip">' + esc(n.allapot.trim()) + '</span>' : '') + '</div></div>' +
+    (S.het.deload ? '<div class="blokk"><div class="deload"><b>Deload hét – könnyített edzés</b><span>Kisebb súly, az előírt ismétlésszám marad. Az RPE-t valósan írd be, várhatóan 5–7 lesz. Ezt a hetet a progresszió nem számolja, jövő héten a korábbi súlyról folytatod.</span></div></div>' : '');
   h += '<div class="lista">' + n.gyakorlatok.map(function (g, gi) {
     var s0 = g.sorozatok[0] || { cel: {} }, kesz = gyKesz(g), most = gi === mostIdx;
     var kesziras = g.sorozatok.filter(function (s) { return s.eredmeny.ism !== null; }).length;
@@ -190,6 +192,7 @@ function nezetGyakorlat(ni, gi) {
     (g.cimke ? '<span class="chip ' + cimkeOsztaly(g.cimke) + '">' + esc(g.cimke) + '</span>' : '') +
     '<span class="chip">' + esc(g.tartomany || '') + ' · ' + g.sorozatok.length + ' sorozat</span>' +
     '<span class="chip">pihenő ' + (pihenoMp(g) / 60).toString().replace('.', ',') + ' perc</span></div></div>';
+  if (S.het.deload) h += deloadSav(g);
   if (S.prUzenet && S.prUzenet.nev === g.nev && Date.now() - S.prUzenet.ido < 120000)
     h += '<div class="prbanner"><b>Új rekord!</b><span>' + esc(S.prUzenet.szoveg) + '</span></div>';
   if (gyKesz(g)) h += gyOsszegzo(g, n, ni, gi);
@@ -257,16 +260,24 @@ function gyOsszegzo(g, n, ni, gi) {
     '</div>';
 }
 
+/** Deload héten a gyakorlat tetején: mennyivel könnyebb a cél a múlt heti munkasúlynál, és mit kell tartani. */
+function deloadSav(g) {
+  var s0 = g.sorozatok[0] || {}, c = s0.cel || {}, mu = g.sorozatok.map(function (x) { return x.mult && x.mult.suly; }).filter(function (x) { return x > 0; });
+  var ms = mu.length ? Math.max.apply(null, mu) : null, pct = ms && c.suly ? Math.round((1 - c.suly / ms) * 100) : null;
+  return '<div class="blokk"><div class="deload"><b>Deload: ' + szam(c.suly) + ' kg × ' + szam(c.ism) + '</b><span>' +
+    (ms ? 'Múlt héten ' + szam(ms) + ' kg' + (pct > 0 ? ', most ' + pct + '%-kal könnyebb' : '') + '. ' : '') +
+    'Tartsd az előírt ' + szam(c.ism) + ' ismétlést, és írd be a valós RPE-t (5–7 a jó). A progresszió ezt a hetet nem számolja.</span></div></div>';
+}
 function aktivKartya(g, s, si) {
   var m = s.mult;
   return '<div class="aktiv"><div class="aktiv-fej"><b>' + (si + 1) + '. sorozat</b>' +
     (m ? '<span class="mult num">múlt: ' + szam(m.suly) + ' × ' + szam(m.ism) + (m.rpe !== null && m.rpe !== undefined ? ' · ' + szam(m.rpe) : '') + '</span>' : '') +
-    '<span class="num">cél: ' + szam(s.cel.suly) + ' kg × ' + szam(s.cel.ism) + ' · RPE ' + szam(s.cel.rpe) + '</span></div>' +
+    '<span class="num">cél: ' + szam(s.cel.suly) + ' kg × ' + szam(s.cel.ism) + ' · RPE ' + szam(s.cel.rpe) + (S.het && S.het.deload ? ' <span class="chip dn" style="min-height:20px;font-size:11px">deload</span>' : '') + '</span></div>' +
     '<div class="leptetok">' +
     lepteto('Súly (kg) · ±' + szam(gyLepes(g)), 'suly', S.akt.suly, gyLepes(g)) + lepteto('Ismétlés', 'ism', S.akt.ism, 1) + '</div>' +
     prTipp(g) + tarcsaPanel(g) +
     '<div><div class="cimke" style="margin-top:0">RPE – mennyire volt nehéz? (10 = nem ment volna több)</div>' +
-    '<div class="szeg rpek">' + RPE_LISTA.map(function (r) {
+    '<div class="szeg rpek">' + (S.het && S.het.deload ? RPE_LISTA_DL : RPE_LISTA).map(function (r) {
       return '<button aria-pressed="' + (Number(S.akt.rpe) === r) + '" onclick="S.akt.rpe=' + r + ';render()">' + szam(r) + '</button>';
     }).join('') + '</div></div></div>';
 }
