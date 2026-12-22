@@ -1,6 +1,6 @@
 // Service worker: az app fájljai offline is elérhetők; az API hívásai mindig hálózatra mennek.
-var CACHE = 'edzeskoveto-v0.15.0';
-var FAJLOK = ['./', 'index.html', 'app.css?v=32', 'app.js?v=32', 'manifest.webmanifest',
+var CACHE = 'edzeskoveto-v0.15.1';
+var FAJLOK = ['./', 'index.html', 'app.css?v=33', 'app.js?v=33', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {

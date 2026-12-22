@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.15.0';
+var APP_VERZIO = '0.15.1';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -1377,7 +1377,7 @@ function afej(kis, fo, halvany, gomb) {
     '<button id="szinkron" class="szinkron" onclick="szinkron();frissit(true)" aria-label="Szinkron állapota"></button></header>' +
     '<div id="hibasav" class="halv hiba" hidden></div>';
 }
-function programSav(pa, kicsi) {
+function aProgramSav(pa, kicsi) {
   var h = '<div class="psav" style="grid-template-columns:repeat(' + pa.hossz + ',minmax(0,1fr))">';
   for (var i = 1; i <= pa.hossz; i++) {
     var dl = deloadE(i, pa.gyak), most = i === pa.het, kesz = pa.het && i < pa.het, d = '';
@@ -1457,7 +1457,7 @@ function nezetAttekintes() {
   }).join('');
   var g = '<div class="agrid3">';
   g += apanel('A program · ' + pa.hossz + ' hét', '<a href="#/program" style="font-size:13px">Naptár ›</a>',
-    programSav(pa, true) + '<div class="agrid4">' + napKartya + '</div>', 'grid-column:span 2');
+    aProgramSav(pa, true) + '<div class="agrid4">' + napKartya + '</div>', 'grid-column:span 2');
   // testsúly 12 hét
   var tw = (S.trendek || []).slice(-12).map(function (x) { return x.suly; });
   if (tw.filter(function (x) { return x; }).length < 2) tw = tr.map(function (x) { return x.suly; });
@@ -1554,7 +1554,7 @@ function nezetProgram() {
     var tnx = tn.filter(function (n) { return n.nev.split(/\s*[–-]\s*/)[0] === tbx; })[0], phx = progHet(sx);
     kov.push('<div class="akov"><div style="width:48px;text-align:center"><b class="num" style="font-size:18px">' + dx.getDate() + '</b><div class="halv" style="font-size:10px">' + NAPNEV[dx.getDay()].slice(0, 4) + '</div></div>' +
       '<div style="flex:1;min-width:0"><b style="font-size:13px">' + esc(tnx ? tnx.nev : tbx) + '</b><div class="halv" style="font-size:11px">' + (tnx ? tnx.gyakorlatok.length + ' gyakorlat' : '') + (phx ? ' · ' + phx + '. hét' + (deloadE(phx, pa.gyak) ? ' (deload)' : '') : '') + '</div></div></div>'); }
-  h += '<div class="agrid1">' + apanel('A program · ' + pa.hossz + ' hét, ' + pa.gyak + ' hetente deload', '', programSav(pa, false)) + '</div>';
+  h += '<div class="agrid1">' + apanel('A program · ' + pa.hossz + ' hét, ' + pa.gyak + ' hetente deload', '', aProgramSav(pa, false)) + '</div>';
   h += '<div class="aketoszlop"><div style="flex:3 1 620px;min-width:0">' + apanel(ev + '. ' + HO[hn - 1],
     '<div style="display:flex;gap:6px"><button class="anyil" aria-label="Előző hónap" onclick="S.progHo=\'' + elozo(-1) + '\';render()">‹</button><button class="anyil" aria-label="Mai hónap" onclick="S.progHo=null;render()">ma</button><button class="anyil" aria-label="Következő hónap" onclick="S.progHo=\'' + elozo(1) + '\';render()">›</button></div>',
     '<div class="anaptar-sor anaptar-fej"><span>hét</span><span>H</span><span>K</span><span>Sze</span><span>Cs</span><span>P</span><span>Szo</span><span>V</span></div>' + sorok +
