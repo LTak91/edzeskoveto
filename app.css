@@ -328,3 +328,11 @@ button.chip { border: 0; }
   body.tema-acel .aktiv { border: 2px solid var(--ac); }
   body.tema-acel .nav { background: rgba(14, 22, 32, 0.72); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-top: 1px solid rgba(255, 255, 255, 0.08); z-index: 5; }
 }
+
+/* ============ MENÜIKONOK – duotone (vonal + halvány kitöltés) ============ */
+.nav svg, .oldalmenu a svg, .ahely svg { stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nav svg .d, .oldalmenu svg .d, .ahely svg .d { fill: currentColor; stroke: none; opacity: 0.2; }
+.nav svg .d2, .oldalmenu svg .d2, .ahely svg .d2 { fill: var(--bg); }
+.nav a.akt svg .d, .oldalmenu a.akt svg .d, .ahely svg .d { opacity: 0.38; }
+.nav a.akt svg .d2, .oldalmenu a.akt svg .d2 { fill: currentColor; }
+.nav svg { width: 24px; height: 24px; }
