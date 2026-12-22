@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.17.0';
+var APP_VERZIO = '0.18.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -976,7 +976,7 @@ function tortenetBetolt(kenyszer) {
   tortenetBetolt.fut = true; betoltve.tort = Date.now();
   apiGet('tortenet').then(function (r) {
     tortenetBetolt.fut = false;
-    if (r.ok) { S.tort = r.tortenet; ment('tort', S.tort); if (asztNezet() || /^#\/(haladas|fejlodes|heti)/.test(location.hash)) render(); }
+    if (r.ok) { S.tort = r.tortenet; ment('tort', S.tort); if (asztNezet() || /^#\/(haladas|fejlodes|heti)/.test(location.hash) || (asztali() && /^#\/(ma|gy)/.test(location.hash) && !szerkesztes())) render(); }
   }).catch(function () { tortenetBetolt.fut = false; });
 }
 function e1rm(s) { return s[1] > 0 ? Math.round(s[0] * (1 + s[1] / 30) * 10) / 10 : 0; }   // Epley, mint a Napló K oszlopa
@@ -1799,20 +1799,104 @@ function nezetHeti() {
   return m;
 }
 
+// ------------------------------------------------------------------ ASZTALI: Edzés, Napi bevitel, Edzésterv (D3)
+/** Edzés: bal oszlop a nap (gyakorlatok, nehézség, lezárás), középen a kiválasztott gyakorlat rögzítése, jobbra az előzmények. */
+function nezetEdzesAszt(ni, gi) {
+  var bal = nezetNap(), l = napok();
+  if (!l.length) return bal;
+  var n = l[S.nap];
+  if (!(ni === S.nap && n.gyakorlatok[gi])) { gi = n.gyakorlatok.findIndex(function (g) { return !gyKesz(g); }); if (gi < 0) gi = 0; ni = S.nap; }
+  var g = n.gyakorlatok[gi];
+  if (!g) return bal;
+  bal = bal.replace('href="#/gy/' + ni + '/' + gi + '"', 'href="#/gy/' + ni + '/' + gi + '" aria-current="true" data-kiv="1"');
+  var kozep = nezetGyakorlat(ni, gi).replace(/<header class="fej">[\s\S]*?<\/header>/, '<div class="aedz-fej"><span class="halv">' + (gi + 1) + '. gyakorlat / ' + n.gyakorlatok.length + '</span><h2>' + esc(g.nev) + '</h2></div>')
+    .replace('<button class="gomb halk" onclick="location.hash=\'#/ma\'">Vissza a naphoz</button>', '');
+  // előzmények: utolsó edzések + múlt heti sorozatok
+  var tg = tortGyak(g.nev), ed = tg ? tg.edzesek.slice(-8).reverse() : [], pr = tg ? prSzamit(tg) : null;
+  var m = tg ? tg.edzesek.filter(function (e) { return !e.dl; }).map(edzesMutato) : [];
+  var jobb = apanel('Előzmények', '<a href="#/fejlodes/' + encodeURIComponent(g.nev) + '" style="font-size:13px">Fejlődés ›</a>',
+    (pr ? '<div class="agrid2" style="gap:10px"><div class="akpi" style="padding:12px"><span class="halv">PR</span><b class="num" style="font-size:20px">' + szam(pr.s[0]) + ' kg</b><span class="halv" style="font-size:11px">' + (pr.tipus ? '1 ism.' : '× ' + szam(pr.s[1])) + ' · ' + rovidDatum(pr.d).slice(3) + '</span></div>' +
+      '<div class="akpi" style="padding:12px"><span class="halv">Becsült 1RM</span><b class="num" style="font-size:20px">' + (m.length ? szam(m[m.length - 1].e1rm) : '–') + ' kg</b><span class="halv" style="font-size:11px">utolsó edzés</span></div></div>' : '') +
+    (m.length > 1 ? '<svg viewBox="0 0 300 60" width="100%" height="60" preserveAspectRatio="none" aria-label="Becsült 1RM alakulása"><path d="' + vonal(m.map(function (x) { return x.e1rm; }), 300, 60, 6) + '" fill="none" stroke="#A9CBEA" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>' : '') +
+    (ed.length ? '<div class="aedzesek" style="max-height:none">' + ed.map(function (e) {
+      return '<div class="aedz"><b class="num" style="min-width:64px">' + rovidDatum(e.d).slice(3) + (e.dl ? ' <span class="chip ta">dl</span>' : '') + '</b><span class="num" style="flex:1">' +
+        e.s.map(function (s) { return szam(s[0]) + '×' + szam(s[1]) + (s[2] !== null && s[2] !== undefined ? ' @' + szam(s[2]) : ''); }).join(' · ') + '</span></div>'; }).join('') + '</div>'
+      : '<div class="halv">Még nincs korábbi edzés ezzel a gyakorlattal.</div>'));
+  return '<div class="aedzes"><div class="aedz-bal">' + bal + '</div><div class="aedz-kozep apanel">' + kozep + '</div><div class="aedz-jobb">' + jobb + '</div></div>';
+}
+
+/** Napi bevitel: bal oldalt a napi űrlap, jobbra a hét táblázata (soronként egy nap, kattintásra az a nap nyílik meg). */
+function nezetBevitelAszt() {
+  var urlap = nezetBevitel(), d = S.bevNap, hf = hetfoYmd(d), sorok = [], osz = { ch: [], feh: [], zsir: [], kcal: [], suly: [], lepes: [] }, cel = null;
+  for (var i = 0; i < 7; i++) {
+    var x = napEltol(hf, i); napBetolt(x);
+    var n = S.napi[x] || null, t = (n && n.tenyezok) || { ch: 4.1, feh: 4.1, zsir: 9.1 };
+    var kcal = n && (n.ch || n.feh || n.zsir) ? Math.round((n.ch || 0) * t.ch + (n.feh || 0) * t.feh + (n.zsir || 0) * t.zsir) : null;
+    if (n && n.cel && !cel) cel = n.cel;
+    if (n) { ['ch', 'feh', 'zsir', 'suly', 'lepes'].forEach(function (k) { if (n[k] !== null && n[k] !== undefined && n[k] !== '') osz[k].push(Number(n[k])); }); if (kcal) osz.kcal.push(kcal); }
+    sorok.push({ d: x, n: n, kcal: kcal });
+  }
+  var f = function (v, egys) { return v === null || v === undefined || v === '' ? '<span class="halv">–</span>' : (Number(v) >= 1000 ? Math.round(v).toLocaleString('hu-HU') : szam(v)) + (egys || ''); };
+  var cella = function (v, c) { if (v === null || v === undefined || v === '' || !c) return f(v); var q = v / c; return '<span class="' + (q > 1.08 ? 'dnt' : q < 0.9 ? 'halv' : '') + '">' + f(v) + '</span>'; };
+  var tabla = '<table class="abev num"><thead><tr><th>Nap</th><th>Fajta</th><th>CH</th><th>Feh.</th><th>Zsír</th><th>kcal</th><th>Súly</th><th>Lépés</th></tr></thead><tbody>' +
+    sorok.map(function (s) { var n = s.n || {};
+      return '<tr class="' + (s.d === d ? 'akt' : '') + (s.d > ma() ? ' jovo' : '') + '" onclick="S.bevNap=\'' + s.d + '\';render()"><td><b>' + NAPNEV[datumBol(s.d).getDay()].slice(0, 3) + '</b> <span class="halv">' + honapNap(s.d) + '</span></td>' +
+        '<td>' + (n.fajta ? esc(String(n.fajta).split(/\s*[–-]\s*/)[0]) : '<span class="halv">–</span>') + '</td>' +
+        '<td>' + cella(n.ch, cel && cel.ch) + '</td><td>' + cella(n.feh, cel && cel.feh) + '</td><td>' + cella(n.zsir, cel && cel.zsir) + '</td><td><b>' + cella(s.kcal, cel && cel.kcal) + '</b></td>' +
+        '<td>' + f(n.suly) + '</td><td>' + f(n.lepes) + '</td></tr>'; }).join('') + '</tbody><tfoot>' +
+    '<tr><td colspan="2">Átlag</td>' + ['ch', 'feh', 'zsir', 'kcal', 'suly', 'lepes'].map(function (k) { var a = osz[k]; return '<td>' + (a.length ? f(Math.round(a.reduce(function (p, q) { return p + q; }, 0) / a.length * (k === 'suly' ? 10 : 1)) / (k === 'suly' ? 10 : 1)) : '–') + '</td>'; }).join('') + '</tr>' +
+    (cel ? '<tr class="halv"><td colspan="2">Napi cél</td><td>' + f(cel.ch) + '</td><td>' + f(cel.feh) + '</td><td>' + f(cel.zsir) + '</td><td>' + f(cel.kcal) + '</td><td></td><td></td></tr>' : '') + '</tfoot></table>';
+  var lap = '<div class="hlapoz"><button class="gomb halk" onclick="S.bevNap=napEltol(\'' + hf + '\',-7);render()" aria-label="Előző hét">‹</button><span class="num">' + honapNap(hf) + ' – ' + honapNap(napEltol(hf, 6)) + '</span>' +
+    '<button class="gomb halk" onclick="S.bevNap=napEltol(\'' + hf + '\',7);render()" aria-label="Következő hét">›</button></div>';
+  return '<div class="abevitel"><div class="abev-bal apanel">' + urlap + '</div><div class="abev-jobb">' +
+    apanel('A hét', lap, tabla + '<div class="halv" style="font-size:12px">Kattints egy napra a szerkesztéshez. Pirossal: a cél 8%-ánál többel felette, halványan: 10%-nál többel alatta.</div>') + '</div></div>';
+}
+
+/** Edzésterv: minden edzésnap egy oszlop, a gyakorlatok áthúzhatók napon belül és napok között; szerkesztés jobb oldali panelen. */
+var tervHuz = null;
+function tervAthuz(nj, gj) {
+  if (!tervHuz || !S.terv) return; var t = S.terv, f = t.napok[tervHuz.ni].gyakorlatok, g = f[tervHuz.gi];
+  if (!g) return; f.splice(tervHuz.gi, 1);
+  var c = t.napok[nj].gyakorlatok; if (tervHuz.ni === nj && gj > tervHuz.gi) gj--; c.splice(Math.max(0, Math.min(gj, c.length)), 0, g);
+  tervHuz = null; tervMent(); render();
+}
+function nezetTervAszt(szerk) {
+  tervBetolt();
+  var t = S.terv, h = afej('Edzésterv · a változás a következő hétváltástól érvényes · a gyakorlatok áthúzhatók napon belül és napok között', 'Edzésterv', t ? t.napok.length + ' edzésnap' : '');
+  if (!t) return h + '<div class="ures">Betöltés…</div>';
+  var uj = t.napok.length < t.korlat.napMax;
+  h += '<div class="atervek' + (szerk ? ' szerk' : '') + '"><div class="atervoszl">' + t.napok.map(function (n, ni) {
+    var izmok = {}; n.gyakorlatok.forEach(function (g) { var k = katalogusElem(g.nev) || {}; if (k.izom) izmok[k.izom] = (izmok[k.izom] || 0) + (Number(g.sorozat) || 0); });
+    return '<div class="aterv apanel" ondragover="event.preventDefault()" ondrop="tervAthuz(' + ni + ',' + n.gyakorlatok.length + ')">' +
+      '<div class="apanel-fej"><div><h2>' + esc(n.nev) + '</h2><span class="halv" style="font-size:12px">' + (t.eltolas && t.eltolas[ni] !== undefined ? NAPNEV[(t.eltolas[ni] + 1) % 7] + ' · ' : '') + n.gyakorlatok.length + ' gyakorlat</span></div>' +
+      '<a href="#/terv/nap/' + ni + '" style="font-size:12px">Beállítás</a></div>' +
+      '<div class="ataglist">' + Object.keys(izmok).map(function (k) { return '<span class="chip" style="font-size:11px;min-height:22px;padding:0 8px"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:' + izomSzin(k) + '"></i>' + esc(k) + ' ' + izmok[k] + '</span>'; }).join('') + '</div>' +
+      n.gyakorlatok.map(function (g, gi) { var k = katalogusElem(g.nev) || {};
+        return '<div class="atgy" draggable="true" ondragstart="tervHuz={ni:' + ni + ',gi:' + gi + '};this.classList.add(\'huz\')" ondragend="this.classList.remove(\'huz\')" ondragover="event.preventDefault();this.classList.add(\'fole\')" ondragleave="this.classList.remove(\'fole\')" ondrop="event.stopPropagation();tervAthuz(' + ni + ',' + gi + ')" onclick="location.hash=\'#/terv/g/' + ni + '/' + gi + '\'">' +
+          '<span class="sav" style="background:' + izomSzin(k.izom) + '"></span><span style="flex:1;min-width:0"><b>' + esc(g.nev) + '</b><small class="num">' + esc(tervSor(g)) + '</small></span><span class="fogo" aria-hidden="true">⋮⋮</span></div>'; }).join('') +
+      '<button class="gomb halk" style="min-height:40px;font-size:13px" onclick="location.hash=\'#/terv/g/' + ni + '/uj\'">+ Gyakorlat</button></div>';
+  }).join('') + (uj ? '<button class="aterv-uj" onclick="location.hash=\'#/terv/nap/uj\'"><b>+</b><span>új edzésnap</span></button>' : '') + '</div>' +
+    (szerk ? '<div class="atszerk apanel">' + szerk.replace(/<button id="szinkron"[^>]*><\/button>/, '').replace('<div id="hibasav" class="halv hiba" hidden></div>', '').replace(/<button class="vissza"[^>]*onclick="location.hash='#\/terv'"[^>]*>[\s\S]*?<\/button>/, '<a class="vissza" href="#/terv" aria-label="Bezárás">✕</a>') + '</div>' : '') + '</div>' +
+    '<div class="halv" id="terv-allapot" style="text-align:center">' + tervAllapot() + '</div>';
+  return h;
+}
+
 function render() {
   var asz = asztali(); document.body.classList.toggle('asztali', asz); temaAlkalmaz();
   var r = (location.hash || (asz ? '#/attekintes' : '#/ma')).slice(2).split('/'), h;
   if (!S.cfg.key && r[0] !== 'beallitas') { location.hash = '#/beallitas'; return; }
   if (r[0] === 'attekintes') h = asz ? nezetAttekintes() : nezetNap();
   else if (r[0] === 'program') h = asz ? nezetProgram() : nezetNap();
-  else if (r[0] === 'gy') h = nezetGyakorlat(Number(r[1]), Number(r[2]));
+  else if (r[0] === 'gy') h = asz ? nezetEdzesAszt(Number(r[1]), Number(r[2])) : nezetGyakorlat(Number(r[1]), Number(r[2]));
+  else if (r[0] === 'ma' && asz) h = nezetEdzesAszt(-1, -1);
   else if (r[0] === 'beallitas') h = nezetBeallitas();
-  else if (r[0] === 'bevitel') h = nezetBevitel();
+  else if (r[0] === 'bevitel') h = asz ? nezetBevitelAszt() : nezetBevitel();
   else if (r[0] === 'haladas') h = asz ? nezetHaladasAszt() : nezetHaladas();
   else if (r[0] === 'heti') h = nezetHeti();
   else if (r[0] === 'trendek') h = nezetTrendek();
   else if (r[0] === 'ertekeles') h = nezetErtekeles();
   else if (r[0] === 'fejlodes') h = nezetFejlodes(decodeURIComponent(r.slice(1).join('/')));
+  else if (r[0] === 'terv' && asz) h = nezetTervAszt(!S.terv ? null : r[1] === 'g' ? nezetTervGyak(Number(r[2]), r[3] === 'uj' ? 'uj' : Number(r[3])) : r[1] === 'nap' ? nezetTervNap(r[2] === 'uj' ? 'uj' : Number(r[2])) : null);
   else if (r[0] === 'terv') h = r[1] === 'g' ? nezetTervGyak(Number(r[2]), r[3] === 'uj' ? 'uj' : Number(r[3]))
     : r[1] === 'nap' ? nezetTervNap(r[2] === 'uj' ? 'uj' : Number(r[2])) : nezetTerv();
   else h = nezetNap();

@@ -352,3 +352,39 @@ button.chip { border: 0; }
 .hnap:last-child { border-bottom: 0; padding-bottom: 0; }
 .hossz { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .hossz div { display: flex; flex-direction: column; } .hossz b { font-size: 18px; } .hossz span { font-size: 11px; }
+
+/* ============ ASZTALI: Edzés, Napi bevitel, Edzésterv (D3) ============ */
+@media (min-width: 1100px) {
+  .aedzes { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(380px, 1.3fr) minmax(280px, 0.9fr); gap: 16px; align-items: start; }
+  .aedz-bal, .aedz-jobb { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .aedz-kozep { position: sticky; top: 16px; }
+  .aedz-kozep .blokk, .aedz-kozep .also, .aedz-kozep .sorok { padding-left: 0; padding-right: 0; }
+  .aedz-fej h2 { margin: 2px 0 0; font-size: 24px; }
+  .aedz-bal .kartya[data-kiv] { background: var(--ac-bg); box-shadow: inset 0 0 0 2px var(--ac); }
+  .aedz-bal .napok { gap: 6px; }
+  .abevitel { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(520px, 1.4fr); gap: 16px; align-items: start; }
+  .abev-bal .blokk, .abev-bal .fej, .abev-bal .also { padding-left: 0; padding-right: 0; }
+  .abev { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .abev th { text-align: right; font-weight: 500; color: var(--mu); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .abev td { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .abev th:first-child, .abev td:first-child, .abev th:nth-child(2), .abev td:nth-child(2) { text-align: left; }
+  .abev tbody tr { cursor: pointer; } .abev tbody tr:hover { background: rgba(255, 255, 255, 0.04); }
+  .abev tbody tr.akt { background: var(--ac-bg); } .abev tbody tr.akt td:first-child { box-shadow: inset 3px 0 0 var(--ac); }
+  .abev tbody tr.jovo { opacity: 0.5; }
+  .abev tfoot td { font-weight: 600; border-bottom: 0; padding-top: 12px; } .abev tfoot tr.halv td { font-weight: 400; padding-top: 4px; }
+  .atervek { display: flex; gap: 16px; align-items: flex-start; }
+  .atervoszl { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; align-items: start; }
+  .atervek.szerk .atervoszl { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .atszerk { flex: 0 0 400px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+  .atszerk .blokk, .atszerk .fej, .atszerk .also, .atszerk .lista { padding-left: 0; padding-right: 0; }
+  .aterv { gap: 8px; }
+  .ataglist { display: flex; flex-wrap: wrap; gap: 4px; }
+  .atgy { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 0; border-radius: 12px; background: rgba(255, 255, 255, 0.05); cursor: grab; overflow: hidden; }
+  .atgy:hover { background: rgba(255, 255, 255, 0.09); }
+  .atgy .sav { width: 4px; align-self: stretch; border-radius: 0 3px 3px 0; flex: none; }
+  .atgy b { display: block; font-size: 13px; } .atgy small { display: block; font-size: 11px; color: var(--mu); }
+  .atgy .fogo { color: var(--mu); font-size: 12px; letter-spacing: -2px; }
+  .atgy.huz { opacity: 0.4; } .atgy.fole { box-shadow: inset 0 2px 0 var(--ac); }
+  .aterv-uj { min-height: 140px; border-radius: 20px; border: 1.5px dashed rgba(255, 255, 255, 0.18); background: transparent; color: var(--mu); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .aterv-uj b { font-size: 28px; color: var(--ac); }
+}
