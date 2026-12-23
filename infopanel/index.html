@@ -76,7 +76,7 @@ h2{font-size:15px;font-weight:600;margin:0;color:var(--dim)}
   <path d="M352 322V250" stroke="#4d3345" stroke-width="9"/><path d="M352 150C312 176 306 250 330 268H376C400 246 392 172 352 150Z" fill="#2f6b4f"/><path d="M352 150C392 172 400 246 376 268H354Z" fill="#24543e"/>
   <g><circle class="w" data-id="kert" cx="332" cy="214" r="5"/><circle class="w" data-id="kert" cx="352" cy="226" r="5"/><circle class="w" data-id="kert" cx="373" cy="214" r="5"/><circle class="w" data-id="kert" cx="340" cy="248" r="5"/><circle class="w" data-id="kert" cx="366" cy="250" r="5"/></g>
  </svg>
- <p class="proba">Próbaadatok: a lámpák, a fűtés, az időjárás és a program kitalált.</p>
+ <p class="proba">1.1-es változat, próbaadatokkal: a lámpák, a fűtés, az időjárás és a program kitalált.</p>
 </section>
 
 <style>
@@ -147,78 +147,145 @@ form button{font-weight:600}
 <button id="ejora" aria-label="Éjszakai óra, koppintásra visszatér a panel"><b id="ejido"></b><span id="ejall"></span></button>
 
 <script>
-{
-const $=i=>document.getElementById(i), all=s=>Array.from(document.querySelectorAll(s));
-const SZOBAK=[['nappali','Nappali'],['konyha','Konyha'],['halo','Háló'],['furdo','Fürdő'],['eloszoba','Előszoba'],['kert','Kert']];
-const JELENETEK=[['Itthon',{nappali:80,konyha:60,eloszoba:40,kert:50}],['Film',{nappali:15}],['Lefekvés',{halo:25}],['Minden ki',{}]];
-const PROGRAM=[['17:30','Bevásárlás'],['19:00','Családi vacsora'],['20:30','Csomagolás']];
-const SZOBAHO=21.4, KULCS='infopanel-v1';
-let A={l:{nappali:80,konyha:0,halo:0,furdo:0,eloszoba:40,kert:50},u:{},cel:21.5,t:[['Szemét kivitele',0],['Virágok locsolása',1],['Elemcsere az érzékelőben',0]]};
-let elozo=null, ido;
-
-/* Ide kerül később a valódi vezérlés (Home Assistant). Most csak a képernyő állapota változik. */
-function parancs(eszkoz,ertek){}
-
-function ment(){try{localStorage.setItem(KULCS,JSON.stringify(A))}catch(e){}}
-function lampa(id,v){A.l[id]=v;if(v)A.u[id]=v;parancs(id,v)}
-function valt(id){lampa(id,A.l[id]?0:(A.u[id]||70));rajz();ment()}
-function kesz(j){const c=j[1];return SZOBAK.every(s=>(A.l[s[0]]||0)===(c[s[0]]||0))}
-
-function epit(){
- $('jel').innerHTML=JELENETEK.map((j,i)=>`<button id="j${i}">${j[0]}</button>`).join('')+'<button id="ejgomb">Éjszakai óra</button>';
- $('szobak').innerHTML=SZOBAK.map(s=>`<div class="sz" id="sz-${s[0]}"><button id="g-${s[0]}"><b>${s[1]}</b><span></span></button><input type="range" id="f-${s[0]}" min="0" max="100" step="5" aria-label="${s[1]} fényereje"></div>`).join('');
- JELENETEK.forEach((j,i)=>{$('j'+i).onclick=()=>{
-  if(kesz(j))return;
-  elozo=Object.assign({},A.l);SZOBAK.forEach(s=>lampa(s[0],j[1][s[0]]||0));rajz();ment();
-  $('uzisz').textContent=j[0]==='Minden ki'?'Minden lámpa lekapcsolva':j[0]+' jelenet bekapcsolva';$('uzi').className='be';clearTimeout(ido);ido=setTimeout(()=>{$('uzi').className=''},6000)}});
- SZOBAK.forEach(s=>{$('g-'+s[0]).onclick=()=>valt(s[0]);
-  $('f-'+s[0]).oninput=e=>{lampa(s[0],+e.target.value);rajz()};$('f-'+s[0]).onchange=ment});
- all('.w').forEach(w=>{w.onclick=()=>valt(w.getAttribute('data-id'))});
- $('vissza').onclick=()=>{SZOBAK.forEach(s=>lampa(s[0],elozo[s[0]]));$('uzi').className='';rajz();ment()};
- $('le').onclick=()=>ho(-.5);$('fel').onclick=()=>ho(.5);
- $('ejgomb').onclick=()=>{$('ejora').className='be'};$('ejora').onclick=()=>{$('ejora').className=''};
- $('urlap').onsubmit=e=>{e.preventDefault();const v=$('uj').value.trim();if(!v){$('uj').focus();return}A.t.push([v,0]);$('uj').value='';lista();ment();$('lista').scrollTop=1e5};
-}
-function ho(d){A.cel=Math.min(26,Math.max(16,A.cel+d));parancs('futes',A.cel);rajz();ment()}
-function rajz(){
- let n=0;
- SZOBAK.forEach(s=>{const v=A.l[s[0]]||0;if(v)n++;
-  $('sz-'+s[0]).className='sz'+(v?' on':'');$('g-'+s[0]).setAttribute('aria-pressed',!!v);
-  $('g-'+s[0]).querySelector('span').textContent=v?v+'%':'kikapcsolva';$('f-'+s[0]).value=v});
- all('.w').forEach(w=>w.classList.toggle('on',!!A.l[w.getAttribute('data-id')]));
- JELENETEK.forEach((j,i)=>$('j'+i).setAttribute('aria-pressed',kesz(j)));
- $('cel').textContent=A.cel.toFixed(1).replace('.',',')+' °C';
- const f=A.cel>SZOBAHO;$('futall').textContent=f?'fűt a célig':'nem fűt';$('futall').className=f?'on':'';$('fust').classList.toggle('on',f);
- $('ejall').textContent=n?n+' lámpa ég, koppints a panelhez':'Minden lámpa lekapcsolva';
-}
-function lista(){
- const u=$('lista');u.textContent='';
- A.t.forEach((t,i)=>{const li=document.createElement('li'),la=document.createElement('label'),c=document.createElement('input'),s=document.createElement('span'),b=document.createElement('button');
-  c.type='checkbox';c.checked=!!t[1];s.textContent=t[0];s.className=t[1]?'k':'';b.textContent='×';b.setAttribute('aria-label',t[0]+' törlése');
-  c.onchange=()=>{t[1]=c.checked?1:0;s.className=t[1]?'k':'';ment()};b.onclick=()=>{A.t.splice(i,1);lista();ment()};
-  la.append(c,s);li.append(la,b);u.append(li)});
- if(!A.t.length){const li=document.createElement('li');li.textContent='Nincs teendő.';u.append(li)}
-}
-const ket=n=>(n<10?'0':'')+n;
-function orajel(){
- const d=new Date(),o=ket(d.getHours())+':'+ket(d.getMinutes());
- $('ora').textContent=$('ejido').textContent=o;
- $('datum').textContent=d.toLocaleDateString('hu-HU',{month:'long',day:'numeric',weekday:'long'});
- $('prog').innerHTML=PROGRAM.map(p=>`<li class="${p[0]<o?'mult':''}"><b>${p[0]}</b><span>${p[1]}</span></li>`).join('');
- /* Közelítő napkelte és napnyugta Magyarországra, az ég színéhez */
- const nap=(d-new Date(d.getFullYear(),0,0))/864e5,fel=(12.2+3.8*Math.sin(2*Math.PI*(nap-80)/365))/2,del=11.75+(d.getTimezoneOffset()===-120?1:0),t=Math.abs(d.getHours()+d.getMinutes()/60-del);
- $('scene').className='scene '+(t<fel-.4?'nap':t<fel+.8?'':'ej');
-}
-function indul(h){
- try{const m=JSON.parse(localStorage.getItem(KULCS));if(m&&m.l&&m.t)A=m}catch(e){}
- if(h&&h.A)A=h.A;
- epit();rajz();lista();orajel();if(h&&h.uj)$('uj').value=h.uj;if(h&&h.ej)$('ejora').className='be';
- setInterval(orajel,5000);
-}
-const hot=window.claude&&window.claude.hot;
-if(hot&&hot.snapshot)hot.snapshot(()=>({A:A,uj:$('uj').value,ej:$('ejora').className==='be'}));
-if(hot&&hot.ready)hot.ready(indul);else indul(hot&&hot.data);
-}
+/* Hibajelző: ha a panel programja nem indul el, a bal alsó sorban kiírja az okát. */
+function hibaKiir(t){var e=document.querySelector('.proba');if(e){e.style.color='#ffd257';e.textContent='Hiba: '+t}}
+window.onerror=function(u,f,s,o){hibaKiir(u+' ('+s+'. sor, '+o+')')};
+setTimeout(function(){if(!document.getElementById('jel').firstChild&&document.querySelector('.proba').textContent.indexOf('Hiba')!==0)hibaKiir('a program nem indult el. '+navigator.userAgent)},4000);
+</script>
+<script>
+(function () {
+    'use strict';
+    var $ = function (i) { return document.getElementById(i); }, all = function (s) { return Array.from(document.querySelectorAll(s)); };
+    var SZOBAK = [['nappali', 'Nappali'], ['konyha', 'Konyha'], ['halo', 'Háló'], ['furdo', 'Fürdő'], ['eloszoba', 'Előszoba'], ['kert', 'Kert']];
+    var JELENETEK = [['Itthon', { nappali: 80, konyha: 60, eloszoba: 40, kert: 50 }], ['Film', { nappali: 15 }], ['Lefekvés', { halo: 25 }], ['Minden ki', {}]];
+    var PROGRAM = [['17:30', 'Bevásárlás'], ['19:00', 'Családi vacsora'], ['20:30', 'Csomagolás']];
+    var SZOBAHO = 21.4, KULCS = 'infopanel-v1';
+    var A = { l: { nappali: 80, konyha: 0, halo: 0, furdo: 0, eloszoba: 40, kert: 50 }, u: {}, cel: 21.5, t: [['Szemét kivitele', 0], ['Virágok locsolása', 1], ['Elemcsere az érzékelőben', 0]] };
+    var elozo = null, ido;
+    /* Ide kerül később a valódi vezérlés (Home Assistant). Most csak a képernyő állapota változik. */
+    function parancs(eszkoz, ertek) { }
+    function ment() { try {
+        localStorage.setItem(KULCS, JSON.stringify(A));
+    }
+    catch (e) { } }
+    function lampa(id, v) { A.l[id] = v; if (v)
+        A.u[id] = v; parancs(id, v); }
+    function valt(id) { lampa(id, A.l[id] ? 0 : (A.u[id] || 70)); rajz(); ment(); }
+    function kesz(j) { var c = j[1]; return SZOBAK.every(function (s) { return (A.l[s[0]] || 0) === (c[s[0]] || 0); }); }
+    function epit() {
+        $('jel').innerHTML = JELENETEK.map(function (j, i) { return "<button id=\"j".concat(i, "\">").concat(j[0], "</button>"); }).join('') + '<button id="ejgomb">Éjszakai óra</button>';
+        $('szobak').innerHTML = SZOBAK.map(function (s) { return "<div class=\"sz\" id=\"sz-".concat(s[0], "\"><button id=\"g-").concat(s[0], "\"><b>").concat(s[1], "</b><span></span></button><input type=\"range\" id=\"f-").concat(s[0], "\" min=\"0\" max=\"100\" step=\"5\" aria-label=\"").concat(s[1], " f\u00E9nyereje\"></div>"); }).join('');
+        JELENETEK.forEach(function (j, i) {
+            $('j' + i).onclick = function () {
+                if (kesz(j))
+                    return;
+                elozo = Object.assign({}, A.l);
+                SZOBAK.forEach(function (s) { return lampa(s[0], j[1][s[0]] || 0); });
+                rajz();
+                ment();
+                $('uzisz').textContent = j[0] === 'Minden ki' ? 'Minden lámpa lekapcsolva' : j[0] + ' jelenet bekapcsolva';
+                $('uzi').className = 'be';
+                clearTimeout(ido);
+                ido = setTimeout(function () { $('uzi').className = ''; }, 6000);
+            };
+        });
+        SZOBAK.forEach(function (s) {
+            $('g-' + s[0]).onclick = function () { return valt(s[0]); };
+            $('f-' + s[0]).oninput = function (e) { lampa(s[0], +e.target.value); rajz(); };
+            $('f-' + s[0]).onchange = ment;
+        });
+        all('.w').forEach(function (w) { w.onclick = function () { return valt(w.getAttribute('data-id')); }; });
+        $('vissza').onclick = function () { SZOBAK.forEach(function (s) { return lampa(s[0], elozo[s[0]]); }); $('uzi').className = ''; rajz(); ment(); };
+        $('le').onclick = function () { return ho(-.5); };
+        $('fel').onclick = function () { return ho(.5); };
+        $('ejgomb').onclick = function () { $('ejora').className = 'be'; };
+        $('ejora').onclick = function () { $('ejora').className = ''; };
+        $('urlap').onsubmit = function (e) { e.preventDefault(); var v = $('uj').value.trim(); if (!v) {
+            $('uj').focus();
+            return;
+        } A.t.push([v, 0]); $('uj').value = ''; lista(); ment(); $('lista').scrollTop = 1e5; };
+    }
+    function ho(d) { A.cel = Math.min(26, Math.max(16, A.cel + d)); parancs('futes', A.cel); rajz(); ment(); }
+    function rajz() {
+        var n = 0;
+        SZOBAK.forEach(function (s) {
+            var v = A.l[s[0]] || 0;
+            if (v)
+                n++;
+            $('sz-' + s[0]).className = 'sz' + (v ? ' on' : '');
+            $('g-' + s[0]).setAttribute('aria-pressed', !!v);
+            $('g-' + s[0]).querySelector('span').textContent = v ? v + '%' : 'kikapcsolva';
+            $('f-' + s[0]).value = v;
+        });
+        all('.w').forEach(function (w) { return w.classList.toggle('on', !!A.l[w.getAttribute('data-id')]); });
+        JELENETEK.forEach(function (j, i) { return $('j' + i).setAttribute('aria-pressed', kesz(j)); });
+        $('cel').textContent = A.cel.toFixed(1).replace('.', ',') + ' °C';
+        var f = A.cel > SZOBAHO;
+        $('futall').textContent = f ? 'fűt a célig' : 'nem fűt';
+        $('futall').className = f ? 'on' : '';
+        $('fust').classList.toggle('on', f);
+        $('ejall').textContent = n ? n + ' lámpa ég, koppints a panelhez' : 'Minden lámpa lekapcsolva';
+    }
+    function lista() {
+        var u = $('lista');
+        u.textContent = '';
+        A.t.forEach(function (t, i) {
+            var li = document.createElement('li'), la = document.createElement('label'), c = document.createElement('input'), s = document.createElement('span'), b = document.createElement('button');
+            c.type = 'checkbox';
+            c.checked = !!t[1];
+            s.textContent = t[0];
+            s.className = t[1] ? 'k' : '';
+            b.textContent = '×';
+            b.setAttribute('aria-label', t[0] + ' törlése');
+            c.onchange = function () { t[1] = c.checked ? 1 : 0; s.className = t[1] ? 'k' : ''; ment(); };
+            b.onclick = function () { A.t.splice(i, 1); lista(); ment(); };
+            la.append(c, s);
+            li.append(la, b);
+            u.append(li);
+        });
+        if (!A.t.length) {
+            var li = document.createElement('li');
+            li.textContent = 'Nincs teendő.';
+            u.append(li);
+        }
+    }
+    var ket = function (n) { return (n < 10 ? '0' : '') + n; };
+    function orajel() {
+        var d = new Date(), o = ket(d.getHours()) + ':' + ket(d.getMinutes());
+        $('ora').textContent = $('ejido').textContent = o;
+        $('datum').textContent = d.toLocaleDateString('hu-HU', { month: 'long', day: 'numeric', weekday: 'long' });
+        $('prog').innerHTML = PROGRAM.map(function (p) { return "<li class=\"".concat(p[0] < o ? 'mult' : '', "\"><b>").concat(p[0], "</b><span>").concat(p[1], "</span></li>"); }).join('');
+        /* Közelítő napkelte és napnyugta Magyarországra, az ég színéhez */
+        var nap = (d - new Date(d.getFullYear(), 0, 0)) / 864e5, fel = (12.2 + 3.8 * Math.sin(2 * Math.PI * (nap - 80) / 365)) / 2, del = 11.75 + (d.getTimezoneOffset() === -120 ? 1 : 0), t = Math.abs(d.getHours() + d.getMinutes() / 60 - del);
+        $('scene').className = 'scene ' + (t < fel - .4 ? 'nap' : t < fel + .8 ? '' : 'ej');
+    }
+    function indul(h) {
+        try {
+            var m = JSON.parse(localStorage.getItem(KULCS));
+            if (m && m.l && m.t)
+                A = m;
+        }
+        catch (e) { }
+        if (h && h.A)
+            A = h.A;
+        epit();
+        rajz();
+        lista();
+        orajel();
+        if (h && h.uj)
+            $('uj').value = h.uj;
+        if (h && h.ej)
+            $('ejora').className = 'be';
+        setInterval(orajel, 5000);
+    }
+    var hot = window.claude && window.claude.hot;
+    if (hot && hot.snapshot)
+        hot.snapshot(function () { return ({ A: A, uj: $('uj').value, ej: $('ejora').className === 'be' }); });
+    if (hot && hot.ready)
+        hot.ready(indul);
+    else
+        indul(hot && hot.data);
+})();
 </script>
 </body>
 </html>
