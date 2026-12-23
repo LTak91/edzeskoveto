@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Otthoni infopanel</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Otthon">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Safari 15-höz írva: nincs light-dark(), :has(), container query. Egy rögzített, sötét paletta. */
+:root{color-scheme:dark;--bg:#251a30;--tile:#392a48;--tile2:#4a385c;--ink:#fff;--dim:#cdbfd9;--lamp:#ffd257;--lampink:#33240a;--heat:#ff8466}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,-apple-system,"Helvetica Neue",Arial,sans-serif;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+button{border:0;border-radius:12px;background:var(--tile2);min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:active{opacity:.8}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+h2{font-size:15px;font-weight:600;margin:0;color:var(--dim)}
+.app{display:flex;flex-direction:column;min-height:100%}
+.box{background:var(--tile);border-radius:16px;padding:12px 14px}
+@media(min-width:900px) and (min-height:580px){
+ .app{flex-direction:row;height:100%;overflow:hidden}
+ .scene{flex:0 0 38%;height:100%}
+ .main{flex:1;height:100%}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.scene{position:relative;min-height:440px;overflow:hidden;background:var(--sky);color:var(--si);--sky:#5b3f78;--far:#46305f;--si:#fff}
+.scene.nap{--sky:#8fc7ea;--far:#6fa9cf;--si:#14283a}
+.scene.ej{--sky:#1b1428;--far:#2a1f3a;--si:#fff}
+.info{position:relative;padding:22px 24px;z-index:1}
+#ora{font-size:84px;font-weight:600;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#datum{font-size:20px;font-weight:500;margin-top:4px}
+.ido{display:flex;justify-content:space-between;max-width:320px;margin-top:16px}
+.ido div{font-size:15px;line-height:1.3}
+.ido b{display:block;font-size:19px;font-weight:600}
+.scene svg{position:absolute;left:0;bottom:0;width:100%;height:60%}
+.w{fill:#2b2038;cursor:pointer;transition:fill .3s}
+.w.on{fill:var(--lamp)}
+.star{fill:#fff;opacity:0}.ej .star{opacity:.8}
+.smoke{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;opacity:0;transition:opacity .4s}
+.smoke.on{opacity:.45}
+.proba{position:absolute;left:24px;right:24px;bottom:10px;z-index:1;font-size:13px;color:#e9dff2;margin:0}
+</style>
+<section class="scene" id="scene" aria-label="Óra, időjárás és a ház képe">
+ <div class="info">
+  <div id="ora">–:–</div>
+  <div id="datum"></div>
+  <div class="ido"><div><b>3 °C</b>most, felhős</div><div><b>5 °C</b>nappali csúcs</div><div><b>0 °C</b>éjjel</div></div>
+ </div>
+ <svg viewBox="0 0 400 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <g><circle class="star" cx="60" cy="40" r="2"/><circle class="star" cx="330" cy="26" r="2.4"/><circle class="star" cx="290" cy="70" r="1.6"/><circle class="star" cx="110" cy="84" r="1.6"/><circle class="star" cx="372" cy="96" r="2"/></g>
+  <path d="M0 236C70 190 130 214 200 200S340 176 400 214V380H0Z" fill="var(--far)"/>
+  <path class="smoke" id="fust" d="M263 82c-10-14 12-20 2-36s10-20 3-34"/>
+  <rect x="250" y="88" width="26" height="60" fill="#a14f43"/><rect x="246" y="84" width="34" height="9" fill="#c4675a"/>
+  <path d="M96 176H304V318H96Z" fill="#efe3d6"/><path d="M238 176H304V318H238Z" fill="#d9c7b8"/>
+  <path d="M74 182L200 92L326 182Z" fill="#a83f4f"/><path d="M200 92L326 182H238Z" fill="#8a3142"/>
+  <g stroke="#fff" stroke-width="5">
+   <rect class="w" data-id="halo" x="164" y="136" width="32" height="34"/><rect class="w" data-id="furdo" x="206" y="136" width="28" height="34"/>
+   <rect class="w" data-id="nappali" x="112" y="206" width="66" height="54"/><rect class="w" data-id="konyha" x="250" y="206" width="40" height="46"/>
+  </g>
+  <path d="M145 206V260M112 233H178M270 206V252" stroke="#fff" stroke-width="3"/>
+  <rect x="194" y="234" width="38" height="84" fill="#5d3a56"/><circle cx="225" cy="280" r="3" fill="#ffd257"/>
+  <rect class="w" data-id="eloszoba" x="202" y="243" width="22" height="22"/>
+  <path d="M0 326C90 300 300 306 400 322V380H0Z" fill="#33253f"/>
+  <path d="M186 318H240L262 380H160Z" fill="#6d5a7b"/>
+  <path d="M352 322V250" stroke="#4d3345" stroke-width="9"/><path d="M352 150C312 176 306 250 330 268H376C400 246 392 172 352 150Z" fill="#2f6b4f"/><path d="M352 150C392 172 400 246 376 268H354Z" fill="#24543e"/>
+  <g><circle class="w" data-id="kert" cx="332" cy="214" r="5"/><circle class="w" data-id="kert" cx="352" cy="226" r="5"/><circle class="w" data-id="kert" cx="373" cy="214" r="5"/><circle class="w" data-id="kert" cx="340" cy="248" r="5"/><circle class="w" data-id="kert" cx="366" cy="250" r="5"/></g>
+ </svg>
+ <p class="proba">Próbaadatok: a lámpák, a fűtés, az időjárás és a program kitalált.</p>
+</section>
+
+<style>
+.main{display:flex;flex-direction:column;gap:10px;padding:14px}
+.sor{display:flex;flex-wrap:wrap;gap:8px}
+.sor button{flex:1 1 auto;font-weight:600}
+.sor button[aria-pressed=true]{background:#fff;color:#251a30}
+#szobak{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.sz{background:var(--tile);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.sz.on{background:var(--lamp);color:var(--lampink)}
+.sz button{background:none;text-align:left;padding:10px 14px 4px;border-radius:16px;min-height:62px;width:100%}
+.sz b{display:block;font-size:18px;font-weight:600;line-height:1.2}
+.sz span{font-size:14px;color:var(--dim)}.sz.on span{color:#5a430f}
+input[type=range]{-webkit-appearance:none;appearance:none;background:none;height:44px;margin:0 14px;width:calc(100% - 28px)}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#5d4a70}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:#a898b8}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#5d4a70}
+.on input[type=range]::-webkit-slider-runnable-track{background:#d9a21f}
+.on input[type=range]::-webkit-slider-thumb{background:#33240a}
+.also{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;flex:1;min-height:0}
+.osz{display:flex;flex-direction:column;gap:10px;min-height:0}
+.fut{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fut button{font-size:26px;width:52px;height:48px;padding:0}
+#cel{font-size:34px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+#futall{font-size:14px;color:var(--dim)}#futall.on{color:var(--heat)}
+ul{list-style:none;margin:6px 0 0;padding:0}
+#prog li{display:flex;gap:12px;padding:4px 0}#prog b{font-weight:600;font-variant-numeric:tabular-nums}
+#prog .mult{color:var(--dim);text-decoration:line-through}
+.no{flex:1;min-height:0}
+.te{display:flex;flex-direction:column}
+#lista{flex:1;min-height:88px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#lista li{display:flex;align-items:center}
+#lista label{flex:1;display:flex;gap:10px;align-items:center;min-height:44px;overflow-wrap:anywhere}
+#lista input{width:22px;height:22px;flex:none;accent-color:#ffd257}
+#lista .k{color:var(--dim);text-decoration:line-through}
+#lista button{background:none;width:44px;padding:0;color:var(--dim);font-size:20px}
+form{display:flex;gap:8px;margin-top:6px}
+#uj{flex:1;background:var(--bg);border:1px solid #7b668f;border-radius:12px;height:44px;padding:0 12px}
+#uj::placeholder{color:#b5a5c4}
+form button{font-weight:600}
+</style>
+<main class="main">
+ <div class="sor" id="jel" role="group" aria-label="Jelenetek"></div>
+ <div id="szobak"></div>
+ <div class="also">
+  <div class="osz">
+   <section class="box"><h2>Fűtés, a nappaliban 21,4 °C</h2>
+    <div class="fut"><button id="le" aria-label="Célhőmérséklet csökkentése">−</button><div style="text-align:center"><div id="cel" aria-live="polite"></div><div id="futall"></div></div><button id="fel" aria-label="Célhőmérséklet növelése">+</button></div>
+   </section>
+   <section class="box no"><h2>Mai program</h2><ul id="prog"></ul></section>
+  </div>
+  <section class="box te"><h2>Teendők</h2><ul id="lista"></ul>
+   <form id="urlap"><input id="uj" aria-label="Új teendő" placeholder="Új teendő" maxlength="60" autocomplete="off"><button>Felvesz</button></form>
+  </section>
+ </div>
+</main>
+</div>
+
+<style>
+#ejora{position:fixed;top:0;left:0;right:0;bottom:0;z-index:5;background:#000;color:#b9a9a0;border-radius:0;width:100%;display:none;flex-direction:column;align-items:center;justify-content:center}
+#ejora.be{display:flex}
+#ejora b{font-size:27vw;font-weight:500;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#ejora span{font-size:20px;margin-top:12px}
+#uzi{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:4;background:#fff;color:#251a30;border-radius:14px;padding:6px 6px 6px 16px;display:none;align-items:center;gap:12px;font-weight:500;white-space:nowrap}
+#uzi.be{display:flex}#uzi button{background:#251a30;color:#fff}
+</style>
+<div id="uzi"><span id="uzisz" aria-live="polite"></span><button id="vissza">Visszavonás</button></div>
+<button id="ejora" aria-label="Éjszakai óra, koppintásra visszatér a panel"><b id="ejido"></b><span id="ejall"></span></button>
+
+<script>
+{
+const $=i=>document.getElementById(i), all=s=>Array.from(document.querySelectorAll(s));
+const SZOBAK=[['nappali','Nappali'],['konyha','Konyha'],['halo','Háló'],['furdo','Fürdő'],['eloszoba','Előszoba'],['kert','Kert']];
+const JELENETEK=[['Itthon',{nappali:80,konyha:60,eloszoba:40,kert:50}],['Film',{nappali:15}],['Lefekvés',{halo:25}],['Minden ki',{}]];
+const PROGRAM=[['17:30','Bevásárlás'],['19:00','Családi vacsora'],['20:30','Csomagolás']];
+const SZOBAHO=21.4, KULCS='infopanel-v1';
+let A={l:{nappali:80,konyha:0,halo:0,furdo:0,eloszoba:40,kert:50},u:{},cel:21.5,t:[['Szemét kivitele',0],['Virágok locsolása',1],['Elemcsere az érzékelőben',0]]};
+let elozo=null, ido;
+
+/* Ide kerül később a valódi vezérlés (Home Assistant). Most csak a képernyő állapota változik. */
+function parancs(eszkoz,ertek){}
+
+function ment(){try{localStorage.setItem(KULCS,JSON.stringify(A))}catch(e){}}
+function lampa(id,v){A.l[id]=v;if(v)A.u[id]=v;parancs(id,v)}
+function valt(id){lampa(id,A.l[id]?0:(A.u[id]||70));rajz();ment()}
+function kesz(j){const c=j[1];return SZOBAK.every(s=>(A.l[s[0]]||0)===(c[s[0]]||0))}
+
+function epit(){
+ $('jel').innerHTML=JELENETEK.map((j,i)=>`<button id="j${i}">${j[0]}</button>`).join('')+'<button id="ejgomb">Éjszakai óra</button>';
+ $('szobak').innerHTML=SZOBAK.map(s=>`<div class="sz" id="sz-${s[0]}"><button id="g-${s[0]}"><b>${s[1]}</b><span></span></button><input type="range" id="f-${s[0]}" min="0" max="100" step="5" aria-label="${s[1]} fényereje"></div>`).join('');
+ JELENETEK.forEach((j,i)=>{$('j'+i).onclick=()=>{
+  if(kesz(j))return;
+  elozo=Object.assign({},A.l);SZOBAK.forEach(s=>lampa(s[0],j[1][s[0]]||0));rajz();ment();
+  $('uzisz').textContent=j[0]==='Minden ki'?'Minden lámpa lekapcsolva':j[0]+' jelenet bekapcsolva';$('uzi').className='be';clearTimeout(ido);ido=setTimeout(()=>{$('uzi').className=''},6000)}});
+ SZOBAK.forEach(s=>{$('g-'+s[0]).onclick=()=>valt(s[0]);
+  $('f-'+s[0]).oninput=e=>{lampa(s[0],+e.target.value);rajz()};$('f-'+s[0]).onchange=ment});
+ all('.w').forEach(w=>{w.onclick=()=>valt(w.getAttribute('data-id'))});
+ $('vissza').onclick=()=>{SZOBAK.forEach(s=>lampa(s[0],elozo[s[0]]));$('uzi').className='';rajz();ment()};
+ $('le').onclick=()=>ho(-.5);$('fel').onclick=()=>ho(.5);
+ $('ejgomb').onclick=()=>{$('ejora').className='be'};$('ejora').onclick=()=>{$('ejora').className=''};
+ $('urlap').onsubmit=e=>{e.preventDefault();const v=$('uj').value.trim();if(!v){$('uj').focus();return}A.t.push([v,0]);$('uj').value='';lista();ment();$('lista').scrollTop=1e5};
+}
+function ho(d){A.cel=Math.min(26,Math.max(16,A.cel+d));parancs('futes',A.cel);rajz();ment()}
+function rajz(){
+ let n=0;
+ SZOBAK.forEach(s=>{const v=A.l[s[0]]||0;if(v)n++;
+  $('sz-'+s[0]).className='sz'+(v?' on':'');$('g-'+s[0]).setAttribute('aria-pressed',!!v);
+  $('g-'+s[0]).querySelector('span').textContent=v?v+'%':'kikapcsolva';$('f-'+s[0]).value=v});
+ all('.w').forEach(w=>w.classList.toggle('on',!!A.l[w.getAttribute('data-id')]));
+ JELENETEK.forEach((j,i)=>$('j'+i).setAttribute('aria-pressed',kesz(j)));
+ $('cel').textContent=A.cel.toFixed(1).replace('.',',')+' °C';
+ const f=A.cel>SZOBAHO;$('futall').textContent=f?'fűt a célig':'nem fűt';$('futall').className=f?'on':'';$('fust').classList.toggle('on',f);
+ $('ejall').textContent=n?n+' lámpa ég, koppints a panelhez':'Minden lámpa lekapcsolva';
+}
+function lista(){
+ const u=$('lista');u.textContent='';
+ A.t.forEach((t,i)=>{const li=document.createElement('li'),la=document.createElement('label'),c=document.createElement('input'),s=document.createElement('span'),b=document.createElement('button');
+  c.type='checkbox';c.checked=!!t[1];s.textContent=t[0];s.className=t[1]?'k':'';b.textContent='×';b.setAttribute('aria-label',t[0]+' törlése');
+  c.onchange=()=>{t[1]=c.checked?1:0;s.className=t[1]?'k':'';ment()};b.onclick=()=>{A.t.splice(i,1);lista();ment()};
+  la.append(c,s);li.append(la,b);u.append(li)});
+ if(!A.t.length){const li=document.createElement('li');li.textContent='Nincs teendő.';u.append(li)}
+}
+const ket=n=>(n<10?'0':'')+n;
+function orajel(){
+ const d=new Date(),o=ket(d.getHours())+':'+ket(d.getMinutes());
+ $('ora').textContent=$('ejido').textContent=o;
+ $('datum').textContent=d.toLocaleDateString('hu-HU',{month:'long',day:'numeric',weekday:'long'});
+ $('prog').innerHTML=PROGRAM.map(p=>`<li class="${p[0]<o?'mult':''}"><b>${p[0]}</b><span>${p[1]}</span></li>`).join('');
+ /* Közelítő napkelte és napnyugta Magyarországra, az ég színéhez */
+ const nap=(d-new Date(d.getFullYear(),0,0))/864e5,fel=(12.2+3.8*Math.sin(2*Math.PI*(nap-80)/365))/2,del=11.75+(d.getTimezoneOffset()===-120?1:0),t=Math.abs(d.getHours()+d.getMinutes()/60-del);
+ $('scene').className='scene '+(t<fel-.4?'nap':t<fel+.8?'':'ej');
+}
+function indul(h){
+ try{const m=JSON.parse(localStorage.getItem(KULCS));if(m&&m.l&&m.t)A=m}catch(e){}
+ if(h&&h.A)A=h.A;
+ epit();rajz();lista();orajel();if(h&&h.uj)$('uj').value=h.uj;if(h&&h.ej)$('ejora').className='be';
+ setInterval(orajel,5000);
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({A:A,uj:$('uj').value,ej:$('ejora').className==='be'}));
+if(hot&&hot.ready)hot.ready(indul);else indul(hot&&hot.data);
+}
+</script>
+</body>
+</html>
