@@ -76,7 +76,7 @@ h2{font-size:15px;font-weight:600;margin:0;color:var(--dim)}
   <path d="M352 322V250" stroke="#4d3345" stroke-width="9"/><path d="M352 150C312 176 306 250 330 268H376C400 246 392 172 352 150Z" fill="#2f6b4f"/><path d="M352 150C392 172 400 246 376 268H354Z" fill="#24543e"/>
   <g><circle class="w" data-id="kert" cx="332" cy="214" r="5"/><circle class="w" data-id="kert" cx="352" cy="226" r="5"/><circle class="w" data-id="kert" cx="373" cy="214" r="5"/><circle class="w" data-id="kert" cx="340" cy="248" r="5"/><circle class="w" data-id="kert" cx="366" cy="250" r="5"/></g>
  </svg>
- <p class="proba">1.1-es változat, próbaadatokkal: a lámpák, a fűtés, az időjárás és a program kitalált.</p>
+ <p class="proba">1.2-es változat, próbaadatokkal: a lámpák, a fűtés, az időjárás és a naptár kitalált.</p>
 </section>
 
 <style>
@@ -103,20 +103,22 @@ input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#5d4
 #cel{font-size:34px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
 #futall{font-size:14px;color:var(--dim)}#futall.on{color:var(--heat)}
 ul{list-style:none;margin:6px 0 0;padding:0}
-#prog li{display:flex;gap:12px;padding:4px 0}#prog b{font-weight:600;font-variant-numeric:tabular-nums}
+#prog li{display:flex;align-items:center;gap:10px;padding:4px 0}#prog i{width:10px;height:10px;border-radius:50%;flex:none}#prog b{font-weight:600;font-variant-numeric:tabular-nums}
 #prog .mult{color:var(--dim);text-decoration:line-through}
 .no{flex:1;min-height:0}
 .te{display:flex;flex-direction:column}
-#lista{flex:1;min-height:88px;overflow-y:auto;-webkit-overflow-scrolling:touch}
-#lista li{display:flex;align-items:center}
-#lista label{flex:1;display:flex;gap:10px;align-items:center;min-height:44px;overflow-wrap:anywhere}
-#lista input{width:22px;height:22px;flex:none;accent-color:#ffd257}
-#lista .k{color:var(--dim);text-decoration:line-through}
-#lista button{background:none;width:44px;padding:0;color:var(--dim);font-size:20px}
-form{display:flex;gap:8px;margin-top:6px}
-#uj{flex:1;background:var(--bg);border:1px solid #7b668f;border-radius:12px;height:44px;padding:0 12px}
-#uj::placeholder{color:#b5a5c4}
-form button{font-weight:600}
+#naptar{flex:1;min-height:88px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#naptar h3{font-size:15px;font-weight:600;margin:12px 0 4px;color:#fff}
+#naptar li{display:flex;align-items:center;gap:10px;padding:6px 0;overflow-wrap:anywhere}
+#naptar i{width:10px;height:10px;border-radius:50%;flex:none}
+#naptar b{font-weight:600;font-variant-numeric:tabular-nums;flex:none;min-width:5.4em}
+#szuro{display:flex;gap:8px;margin-top:8px}
+#szuro button{display:flex;align-items:center;gap:8px;font-weight:600;flex:1;justify-content:center;color:var(--dim);background:none;border:1px solid #7b668f}
+#szuro button[aria-pressed=true]{background:var(--tile2);color:#fff;border-color:var(--tile2)}
+#szuro i{width:12px;height:12px;border-radius:50%;flex:none}
+.te{min-height:0}
+@media(min-width:900px) and (min-height:580px){.also{grid-template-rows:minmax(0,1fr)}#naptar{min-height:0}}
+#szuro button[aria-pressed=false] i{opacity:.35}
 </style>
 <main class="main">
  <div class="sor" id="jel" role="group" aria-label="Jelenetek"></div>
@@ -128,8 +130,9 @@ form button{font-weight:600}
    </section>
    <section class="box no"><h2>Mai program</h2><ul id="prog"></ul></section>
   </div>
-  <section class="box te"><h2>Teendők</h2><ul id="lista"></ul>
-   <form id="urlap"><input id="uj" aria-label="Új teendő" placeholder="Új teendő" maxlength="60" autocomplete="off"><button>Felvesz</button></form>
+  <section class="box te"><h2>Naptár, a következő napok</h2>
+   <div id="szuro" role="group" aria-label="Megjelenített naptárak"></div>
+   <div id="naptar"></div>
   </section>
  </div>
 </main>
@@ -158,9 +161,18 @@ setTimeout(function(){if(!document.getElementById('jel').firstChild&&document.qu
     var $ = function (i) { return document.getElementById(i); }, all = function (s) { return Array.from(document.querySelectorAll(s)); };
     var SZOBAK = [['nappali', 'Nappali'], ['konyha', 'Konyha'], ['halo', 'Háló'], ['furdo', 'Fürdő'], ['eloszoba', 'Előszoba'], ['kert', 'Kert']];
     var JELENETEK = [['Itthon', { nappali: 80, konyha: 60, eloszoba: 40, kert: 50 }], ['Film', { nappali: 15 }], ['Lefekvés', { halo: 25 }], ['Minden ki', {}]];
-    var PROGRAM = [['17:30', 'Bevásárlás'], ['19:00', 'Családi vacsora'], ['20:30', 'Csomagolás']];
+    /* Naptárak és MINTAbejegyzések. Ez a cím nyilvános: valódi bejegyzés ide nem kerülhet.
+       A valódi naptár a Home Assistant változatban, az otthoni hálózaton jelenik meg. */
+    var NAPTARAK = { sz: ['Személyes', '#7cc8ff'], v: ['Vivi', '#ff9ec4'] };
+    /* [hány nap múlva, időpont vagy üres = egész nap, cím, naptár] */
+    var ESEMENYEK = [
+        [0, '17:30', 'Bevásárlás', 'sz'], [0, '19:00', 'Családi vacsora', 'sz'], [0, '20:30', 'Csomagolás', 'v'],
+        [1, '', 'Minta: egész napos program', 'v'], [1, '10:00', 'Minta: találkozó', 'sz'],
+        [2, '09:30', 'Minta: ügyintézés', 'sz'], [2, '16:00', 'Minta: edzés', 'v'],
+        [4, '14:00', 'Minta: szerviz', 'sz'], [6, '18:00', 'Minta: vendégség', 'v']
+    ];
     var SZOBAHO = 21.4, KULCS = 'infopanel-v1';
-    var A = { l: { nappali: 80, konyha: 0, halo: 0, furdo: 0, eloszoba: 40, kert: 50 }, u: {}, cel: 21.5, t: [['Szemét kivitele', 0], ['Virágok locsolása', 1], ['Elemcsere az érzékelőben', 0]] };
+    var A = { l: { nappali: 80, konyha: 0, halo: 0, furdo: 0, eloszoba: 40, kert: 50 }, u: {}, cel: 21.5, rejt: {} };
     var elozo = null, ido;
     /* Ide kerül később a valódi vezérlés (Home Assistant). Most csak a képernyő állapota változik. */
     function parancs(eszkoz, ertek) { }
@@ -200,10 +212,8 @@ setTimeout(function(){if(!document.getElementById('jel').firstChild&&document.qu
         $('fel').onclick = function () { return ho(.5); };
         $('ejgomb').onclick = function () { $('ejora').className = 'be'; };
         $('ejora').onclick = function () { $('ejora').className = ''; };
-        $('urlap').onsubmit = function (e) { e.preventDefault(); var v = $('uj').value.trim(); if (!v) {
-            $('uj').focus();
-            return;
-        } A.t.push([v, 0]); $('uj').value = ''; lista(); ment(); $('lista').scrollTop = 1e5; };
+        $('szuro').innerHTML = Object.keys(NAPTARAK).map(function (k) { return '<button id="n-' + k + '"><i style="background:' + NAPTARAK[k][1] + '"></i>' + NAPTARAK[k][0] + '</button>'; }).join('');
+        Object.keys(NAPTARAK).forEach(function (k) { $('n-' + k).onclick = function () { A.rejt[k] = !A.rejt[k]; naptar(); ment(); }; });
     }
     function ho(d) { A.cel = Math.min(26, Math.max(16, A.cel + d)); parancs('futes', A.cel); rajz(); ment(); }
     function rajz() {
@@ -226,35 +236,56 @@ setTimeout(function(){if(!document.getElementById('jel').firstChild&&document.qu
         $('fust').classList.toggle('on', f);
         $('ejall').textContent = n ? n + ' lámpa ég, koppints a panelhez' : 'Minden lámpa lekapcsolva';
     }
-    function lista() {
-        var u = $('lista');
-        u.textContent = '';
-        A.t.forEach(function (t, i) {
-            var li = document.createElement('li'), la = document.createElement('label'), c = document.createElement('input'), s = document.createElement('span'), b = document.createElement('button');
-            c.type = 'checkbox';
-            c.checked = !!t[1];
-            s.textContent = t[0];
-            s.className = t[1] ? 'k' : '';
-            b.textContent = '×';
-            b.setAttribute('aria-label', t[0] + ' törlése');
-            c.onchange = function () { t[1] = c.checked ? 1 : 0; s.className = t[1] ? 'k' : ''; ment(); };
-            b.onclick = function () { A.t.splice(i, 1); lista(); ment(); };
-            la.append(c, s);
-            li.append(la, b);
-            u.append(li);
-        });
-        if (!A.t.length) {
-            var li = document.createElement('li');
-            li.textContent = 'Nincs teendő.';
-            u.append(li);
-        }
+    function latszik(e) { return !A.rejt[e[3]]; }
+    function sor(e, o) {
+        var li = document.createElement('li'), i = document.createElement('i'), b = document.createElement('b'), s = document.createElement('span');
+        i.style.background = NAPTARAK[e[3]][1];
+        i.title = NAPTARAK[e[3]][0];
+        b.textContent = e[1] || 'egész nap';
+        s.textContent = e[2];
+        if (o && e[1] && e[1] < o)
+            li.className = 'mult';
+        li.appendChild(i);
+        li.appendChild(b);
+        li.appendChild(s);
+        return li;
     }
+    /* Bal alsó doboz: a mai nap. Jobb oldali doboz: a következő napok, naponként csoportosítva. */
+    function naptar() {
+        var d = new Date(), o = ket(d.getHours()) + ':' + ket(d.getMinutes()), p = $('prog'), n = $('naptar'), elozoNap = 0, ul;
+        Object.keys(NAPTARAK).forEach(function (k) { $('n-' + k).setAttribute('aria-pressed', !A.rejt[k]); });
+        p.textContent = '';
+        n.textContent = '';
+        ESEMENYEK.filter(latszik).forEach(function (e) {
+            if (!e[0]) {
+                p.appendChild(sor(e, o));
+                return;
+            }
+            if (e[0] !== elozoNap) {
+                var c = document.createElement('h3'), x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + e[0]);
+                c.textContent = (e[0] === 1 ? 'Holnap, ' : '') + x.toLocaleDateString('hu-HU', { month: 'long', day: 'numeric', weekday: 'long' });
+                n.appendChild(c);
+                ul = document.createElement('ul');
+                ul.style.margin = 0;
+                n.appendChild(ul);
+                elozoNap = e[0];
+            }
+            ul.appendChild(sor(e));
+        });
+        if (!p.firstChild)
+            p.innerHTML = '<li>Ma nincs bejegyzés.</li>';
+        if (!n.firstChild)
+            n.textContent = 'Nincs megjeleníthető bejegyzés.';
+        percKulcs = o + d.getDate();
+    }
+    var percKulcs = '';
     var ket = function (n) { return (n < 10 ? '0' : '') + n; };
     function orajel() {
         var d = new Date(), o = ket(d.getHours()) + ':' + ket(d.getMinutes());
         $('ora').textContent = $('ejido').textContent = o;
         $('datum').textContent = d.toLocaleDateString('hu-HU', { month: 'long', day: 'numeric', weekday: 'long' });
-        $('prog').innerHTML = PROGRAM.map(function (p) { return "<li class=\"".concat(p[0] < o ? 'mult' : '', "\"><b>").concat(p[0], "</b><span>").concat(p[1], "</span></li>"); }).join('');
+        if (percKulcs !== o + d.getDate())
+            naptar();
         /* Közelítő napkelte és napnyugta Magyarországra, az ég színéhez */
         var nap = (d - new Date(d.getFullYear(), 0, 0)) / 864e5, fel = (12.2 + 3.8 * Math.sin(2 * Math.PI * (nap - 80) / 365)) / 2, del = 11.75 + (d.getTimezoneOffset() === -120 ? 1 : 0), t = Math.abs(d.getHours() + d.getMinutes() / 60 - del);
         $('scene').className = 'scene ' + (t < fel - .4 ? 'nap' : t < fel + .8 ? '' : 'ej');
@@ -262,25 +293,25 @@ setTimeout(function(){if(!document.getElementById('jel').firstChild&&document.qu
     function indul(h) {
         try {
             var m = JSON.parse(localStorage.getItem(KULCS));
-            if (m && m.l && m.t)
+            if (m && m.l) {
                 A = m;
+                delete A.t;
+                A.rejt = A.rejt || {};
+            }
         }
         catch (e) { }
         if (h && h.A)
             A = h.A;
         epit();
         rajz();
-        lista();
         orajel();
-        if (h && h.uj)
-            $('uj').value = h.uj;
         if (h && h.ej)
             $('ejora').className = 'be';
         setInterval(orajel, 5000);
     }
     var hot = window.claude && window.claude.hot;
     if (hot && hot.snapshot)
-        hot.snapshot(function () { return ({ A: A, uj: $('uj').value, ej: $('ejora').className === 'be' }); });
+        hot.snapshot(function () { return ({ A: A, ej: $('ejora').className === 'be' }); });
     if (hot && hot.ready)
         hot.ready(indul);
     else
