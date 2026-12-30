@@ -1,9 +1,9 @@
-// RECEPTKÖNYV webapp 1.1 – pizza és kamado smoker receptek
+// RECEPTKÖNYV webapp 1.2 – pizza és kamado smoker receptek
 // Két futási mód ugyanazzal a kóddal:
 //   1) Claude-oldal: adatok a db-ben, képek az assets-ben, írni csak a tulajdonos/szerkesztő tud
 //   2) nyilvános webcím: adatok a Drive-on (Api.gs), írni csak a szerkesztőkulccsal lehet
 {
-const API_ID='';            // a közzétett Apps Script webalkalmazás azonosítója (…/macros/s/EZ/exec)
+const API_ID='AKfycby6UlHxJozpAASIB3Owar8guwQGoC3OkohDSwx2td6j1KpvkuHA9AumsrFUMzPbHsTX';            // a közzétett Apps Script webalkalmazás azonosítója (…/macros/s/EZ/exec)
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CS={pizza:{teszta:'Tészta',szosz:'Szósz',feltet:'Feltét'},smoker:{hus:'Hús',rub:'Fűszerkeverék',szosz:'Szósz, pác',egyeb:'Egyéb'}};
