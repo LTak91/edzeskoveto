@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.20.0';
+var APP_VERZIO = '0.20.1';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -539,6 +539,12 @@ function beallitasMent() {
 }
 
 // ------------------------------------------------------------------ E2: program beállításai, hétműveletek
+/** A táblából jövő megjegyzések pontosítása az appra (a tábla szövege a Napi bevitel lap Cél sorára utal). */
+var BEALL_MEGJ = {
+  CEL_CH: 'A következő negyedév első hetének kiinduló célja. Az aktuális heti célt a Haladás fül „Kalória és makrócél” részében állítod (lent a gomb).',
+  CEL_FEH: 'Lásd a szénhidrátnál: ez a következő negyedév kiinduló célja.', CEL_ZSIR: 'Lásd a szénhidrátnál: ez a következő negyedév kiinduló célja.',
+  CEL_KCAL: 'A fenti három makróból számolva.' };
+function makroSzerkeszt() { location.hash = '#/haladas'; setTimeout(function () { var el = $('#kaloria-blokk'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 350); }
 var BEALL_CSOPORT = [
   ['Progresszió', ['RPE_HATAR', 'RPE_DUPLA', 'CSOKK_ARANY']],
   ['Deload', ['PROGRAM_KEZDET', 'DELOAD_GYAK', 'DELOAD_ARANY']],
@@ -570,8 +576,10 @@ function programBeallitasok() {
       else if (b.tipus === 'datum') mezo = '<input id="' + id + '" type="date" value="' + esc(v) + '" onchange="beallIr(\'' + k + '\',this.value)">';
       else if (b.tipus === 'arany') mezo = '<div style="display:flex;align-items:center;gap:8px"><input id="' + id + '" class="num" inputmode="decimal" value="' + szam(Math.round(Number(v) * 1000) / 10) + '" onchange="beallIr(\'' + k + '\',Number(String(this.value).replace(\',\',\'.\'))/100)"><span class="halv">%</span></div>';
       else mezo = '<input id="' + id + '" class="num" inputmode="decimal" value="' + esc(szam(v)) + '" onchange="beallIr(\'' + k + '\',this.value)">';
-      return '<div class="mezo" style="margin-top:10px"><label for="' + id + '">' + esc(b.nev) + '</label>' + mezo + (b.megj ? '<div class="halv" style="margin-top:4px">' + esc(b.megj) + '</div>' : '') + '</div>';
-    }).join('') + '</div>';
+      var megj = BEALL_MEGJ[k] || b.megj;
+      return '<div class="mezo" style="margin-top:10px"><label for="' + id + '">' + esc(b.nev) + '</label>' + mezo + (megj ? '<div class="halv" style="margin-top:4px">' + esc(megj) + '</div>' : '') + '</div>';
+    }).join('') + (cs[0] === 'Táplálkozás és aktivitás' ? '<button class="gomb masod" style="margin-top:12px" onclick="makroSzerkeszt()">A heti makrócél szerkesztése ›</button>' +
+      '<div class="halv" style="margin-top:4px">Az aktuális hét célja és a heti kalóriajavaslat a Haladás fül „Kalória és makrócél” részében van.</div>' : '') + '</div>';
   }).join('') + '<div class="halv" id="beall-allapot" style="text-align:center">' + beallAllapot() + '</div></div>';
 }
 function beallAllapot() { return S.sor.some(function (o) { return o.a === 'beallitasIr'; }) ? 'Mentve a telefonon, küldésre vár…' : S.beallMentve ? 'Mentve ✓' : ''; }
@@ -1121,7 +1129,7 @@ function celKcalSzamit(c, t) { t = t || { ch: 4.1, feh: 4.1, zsir: 9.1 }; return
 function kaloriaBlokk(o) {
   var k = o.kaloria, c = o.cel, t = o.tenyezok;
   if (!k && !c) return '';
-  var h = '<div class="blokk"><div class="cimke">Kalória és makrócél</div><div class="doboz" style="display:flex;flex-direction:column;gap:12px">';
+  var h = '<div class="blokk" id="kaloria-blokk"><div class="cimke">Kalória és makrócél</div><div class="doboz" style="display:flex;flex-direction:column;gap:12px">';
   if (k) {
     var cl = k.javaslat === null ? 'ta' : k.javaslat < 0 ? 'dn' : k.javaslat > 0 ? 'up' : 'ac';
     var szoveg = k.javaslat === null ? 'nincs elég mérés' : k.javaslat === 0 ? 'tartsd' : (k.javaslat > 0 ? '+' : '−') + Math.abs(k.javaslat) + ' kcal';
@@ -1692,7 +1700,7 @@ function nezetHaladasAszt() {
       var q = x.o || {}, t = Number(String(q.tenyKg || 0).replace(/\s/g, '')) || 0, c = Number(String(q.celKg || 0).replace(/\s/g, '')) || 0;
       return '<div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;font-size:13px"><b>' + esc(x.cim) + '</b><span class="num"><b>' + (q.tenyKg || '–') + '</b> <span class="halv">/ ' + (q.celKg || '–') + '</span> ' +
         '<span style="color:' + (q.jel === '▲' ? 'var(--up)' : q.jel === '▼' ? 'var(--dn)' : 'var(--mu)') + '">' + esc(q.jel || '') + '</span></span></div><div class="progsav"><i style="width:' + (c ? Math.min(100, Math.round(t / c * 100)) : 0) + '%"></i></div></div>'; }).join('') || '<div class="halv">Nincs adat.</div>') +
-    (o ? kaloriaBlokk(o).replace('<div class="blokk">', '<div class="apanel-k">') : '') +
+    (o ? kaloriaBlokk(o).replace('<div class="blokk" id="kaloria-blokk">', '<div class="apanel-k" id="kaloria-blokk">') : '') +
     '<div class="apanel"><div id="h-ered" class="doboz" hidden></div><button class="gomb" onclick="kovetkezoHet()">Következő hét indítása</button><div class="halv" style="font-size:12px;text-align:center">Lezárja a hetet: az eredmények a Naplóba kerülnek, és a kód kiszámolja a jövő heti célokat.</div></div>' +
     '</div></div>';
   return h;
