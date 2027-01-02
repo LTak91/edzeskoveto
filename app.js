@@ -3,7 +3,7 @@
  * egy küldési sorba kerül (uuid-dal), és a háttérben jut el a szerverre. */
 'use strict';
 
-var APP_VERZIO = '0.19.1';
+var APP_VERZIO = '0.20.0';
 var ALAP_URL = 'https://script.google.com/macros/s/AKfycby60PRC1ELzNmYk8usptoyjiFCKTQV4Ft4YOM7slCall6pLzxnqIoN1OFAd4XejRxqW/exec';   // ÉLES (2026-12-10)
 var SULY_LEPES = 2.5;
 var RPE_LISTA = [5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -1290,6 +1290,7 @@ function izomBlokk() {
   var skala = Math.max(c.max + 5, Math.max.apply(null, l.map(function (x) { return x.terv; })));
   var px = function (v) { return Math.min(100, v / skala * 100); };
   return '<div class="blokk"><div class="cimke">Heti sorozatszám izomcsoportonként – ajánlott ' + c.min + '–' + c.max + '</div><div class="doboz" style="display:flex;flex-direction:column;gap:10px">' +
+    izomTerkep(230) + izomJelmagy() +
     l.map(function (x) {
       var allapot = x.terv < c.min ? 'keves' : x.terv > c.max ? 'sok' : 'jo', nyit = S.izomNyit === x.izom;
       return '<button class="gombreset izomsor" onclick="S.izomNyit=' + (nyit ? 'null' : '\'' + esc(x.izom) + '\'') + ';render()">' +
@@ -1420,20 +1421,28 @@ function regioSorozat() {
     TEST_REGIOK.some(function (r) { if (r[1].test(n)) { m[r[0]] += x.terv; return true; } }); });
   return m;
 }
-function izomSzinSav(t) { var c = savCfg(); return t < c.min ? '#3A4A5E' : t <= (c.min + c.max) / 2 ? '#6C8FB5' : t <= c.max ? '#A9CBEA' : '#F2A68A'; }
-function izomTerkep() {
-  var r = regioSorozat(), f = function (k) { return izomSzinSav(r[k]); };
-  var rc = function (x, y, w, h, k) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + Math.min(10, w / 2) + '" fill="' + f(k) + '"><title>' + k + ': ' + r[k] + ' sorozat</title></rect>'; };
-  return '<svg viewBox="0 0 300 250" width="300" height="250" role="img" aria-label="Izomtérkép elölről és hátulról a heti tervezett sorozatszám szerint" style="flex:none">' +
-    '<circle cx="75" cy="22" r="14" fill="none" stroke="rgba(255,255,255,0.2)"/><circle cx="225" cy="22" r="14" fill="none" stroke="rgba(255,255,255,0.2)"/>' +
-    rc(44, 40, 62, 12, 'vall') + rc(49, 54, 25, 30, 'mell') + rc(76, 54, 25, 30, 'mell') + rc(30, 50, 13, 44, 'bicepsz') + rc(107, 50, 13, 44, 'bicepsz') +
-    '<rect x="26" y="96" width="12" height="40" rx="6" fill="#2A3746"/><rect x="112" y="96" width="12" height="40" rx="6" fill="#2A3746"/>' +
-    rc(58, 88, 34, 44, 'has') + rc(49, 136, 24, 56, 'comb') + rc(77, 136, 24, 56, 'comb') + rc(52, 196, 18, 40, 'vadli') + rc(80, 196, 18, 40, 'vadli') +
-    rc(194, 40, 62, 12, 'vall') + rc(198, 54, 54, 40, 'hat') + rc(180, 50, 13, 44, 'tricepsz') + rc(257, 50, 13, 44, 'tricepsz') +
-    '<rect x="176" y="96" width="12" height="40" rx="6" fill="#2A3746"/><rect x="262" y="96" width="12" height="40" rx="6" fill="#2A3746"/>' +
-    rc(206, 96, 38, 34, 'hat') + rc(199, 134, 24, 24, 'far') + rc(227, 134, 24, 24, 'far') + rc(199, 160, 24, 34, 'combhatso') + rc(227, 160, 24, 34, 'combhatso') +
-    rc(202, 196, 18, 40, 'vadli') + rc(230, 196, 18, 40, 'vadli') +
-    '<text x="75" y="248" text-anchor="middle" fill="#A9B4C0" font-size="10">elöl</text><text x="225" y="248" text-anchor="middle" fill="#A9B4C0" font-size="10">hátul</text></svg>';
+function izomSzinSav(t) { var c = savCfg(); return !t ? '#2C3847' : t < c.min ? '#4C6684' : t <= (c.min + c.max) / 2 ? '#7FA6CB' : t <= c.max ? '#BFDBF3' : '#F2A68A'; }
+var TEST_IZOM = { chest: 'mell', deltoids: 'vall', biceps: 'bicepsz', forearm: 'bicepsz', triceps: 'tricepsz', abs: 'has', obliques: 'has', quadriceps: 'comb', adductors: 'comb',
+  calves: 'vadli', trapezius: 'hat', 'upper-back': 'hat', 'lower-back': 'hat', gluteal: 'far', hamstring: 'combhatso' };
+var TEST_NEV = { mell: 'Mell', vall: 'Váll', bicepsz: 'Bicepsz / alkar', tricepsz: 'Tricepsz', has: 'Has', comb: 'Comb (elülső)', combhatso: 'Comb (hátsó)', far: 'Farizom', vadli: 'Vádli', hat: 'Hát' };
+/** Anatómiai izomtérkép elölről és hátulról; az izmok a heti tervezett sorozatszám szerint színeződnek (az ajánlott sávhoz mérve). */
+function izomTerkep(mag) {
+  if (typeof TEST_ADAT === 'undefined') return '';
+  var r = regioSorozat(), h = mag || 270, w = Math.round(h / 2);
+  var rajz = function (lista, oldal) {
+    return lista.map(function (x) { var k = TEST_IZOM[x.s];
+      return '<path d="' + x.d + '" fill="' + (k ? izomSzinSav(r[k]) : '#1A2431') + '"' + (k ? '><title>' + TEST_NEV[k] + ': ' + r[k] + ' sorozat</title></path>' : '/>'); }).join('') +
+      '<path d="' + TEST_ADAT.korvonal[oldal] + '" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>';
+  };
+  var svg = function (lista, oldal, vb, felirat) {
+    return '<figure class="testab"><svg viewBox="' + vb + '" width="' + w + '" height="' + h + '" role="img" aria-label="Izomtérkép ' + felirat + '">' +
+      '<g stroke="#0F1822" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-linejoin="round">' + rajz(lista, oldal) + '</g></svg><figcaption>' + felirat + '</figcaption></figure>';
+  };
+  return '<div class="testter">' + svg(TEST_ADAT.elo, 'elo', '0 0 724 1448', 'elöl') + svg(TEST_ADAT.hatso, 'hatso', '724 0 724 1448', 'hátul') + '</div>';
+}
+function izomJelmagy() {
+  var c = savCfg();
+  return '<div class="hojel" style="justify-content:center"><i style="background:#2C3847"></i><span>nincs</span><i style="background:#4C6684"></i><span>' + c.min + ' alatt</span><i style="background:#7FA6CB"></i><i style="background:#BFDBF3"></i><span>sávban</span><i style="background:#F2A68A"></i><span>' + c.max + ' felett</span></div>';
 }
 
 function nezetAttekintes() {
@@ -1499,7 +1508,7 @@ function nezetAttekintes() {
   // izomtérkép
   var c = savCfg(), il = izomSorozatok();
   g += apanel('Heti sorozatszám izomcsoportonként', '<span class="halv" style="font-size:12px">tervezett · ajánlott ' + c.min + '–' + c.max + '</span>',
-    '<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center">' + izomTerkep() + '<div style="flex:1 1 240px;display:flex;flex-direction:column;gap:8px">' +
+    '<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center"><div>' + izomTerkep() + izomJelmagy() + '</div>' + '<div style="flex:1 1 240px;display:flex;flex-direction:column;gap:8px">' +
     il.map(function (x) { var al = x.terv < c.min ? ['kevés', 'var(--dn)'] : x.terv > c.max ? ['sok', 'var(--dn)'] : ['sávban', 'var(--up)'];
       return '<div style="display:flex;align-items:center;gap:10px;font-size:13px"><i style="width:12px;height:12px;border-radius:4px;background:' + izomSzinSav(x.terv) + '"></i><span style="flex:1">' + esc(x.izom) +
         '</span><span class="num halv"><b style="color:var(--tx)">' + x.kesz + '</b> / ' + x.terv + '</span><span style="font-size:11px;min-width:50px;text-align:right;color:' + al[1] + '">' + al[0] + '</span></div>'; }).join('') +
